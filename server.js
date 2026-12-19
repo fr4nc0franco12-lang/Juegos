@@ -15,7 +15,11 @@ const CFG = {
   bombMs: 2600,         // cuánto dura una bomba
   bombChance: 0.25,     // probabilidad de que lo que aparece sea una bomba
   spawnStartMs: 950,    // tiempo entre apariciones al principio...
-  spawnEndMs: 480,      // ...y al final (se va acelerando)
+  spawnEndMs: 330,      // ...y al final (se va acelerando)
+  bombChanceEnd: 0.42,  // probabilidad de bomba al final (arranca en bombChance)
+  symbolScaleEnd: 0.62, // tamaño del símbolo al final (1 = tamaño inicial)
+  bombScaleEnd: 1.6,    // tamaño de la bomba al final
+  maxPerPhoneEnd: 3,    // cuántas cosas pueden estar a la vez en un mismo celu al final
   maxPlayers: 6,
   countdownFrom: 3,
   noNegativeScore: true // la bomba no te deja por debajo de 0
@@ -33,7 +37,7 @@ const SKINS = [
 // ---- Estado (una sola sala, para la familia) ----
 const players = new Map();      // id -> {id,name,skin,score,clients:Set,lastSeen}
 const items = new Map();        // id -> item
-const itemByPhone = new Map();  // phoneId -> item
+const itemByPhone = new Map();  // phoneId -> Set de items
 const game = { phase: 'lobby', left: 0, endsAt: 0, bag: [], lastPhone: null, nextItem: 1, t: {} };
 
 const pub = p => ({ id: p.id, name: p.name, color: p.skin.color, symbol: p.skin.symbol, score: p.score, connected: p.clients.size > 0 });
@@ -91,8 +95,7 @@ function finishGame() {
 function spawnLoop() {
   if (game.phase !== 'playing') return;
   spawn();
-  const progress = Math.min(1, Math.max(0, 1 - (game.endsAt - Date.now()) / (CFG.gameSeconds * 1000)));
-  const base = CFG.spawnStartMs + (CFG.spawnEndMs - CFG.spawnStartMs) * progress;
+  const base = lerp(CFG.spawnStartMs, CFG.spawnEndMs, progress());
   game.t.spawn = setTimeout(spawnLoop, base * (0.7 + Math.random() * 0.6));
 }
 
@@ -106,24 +109,34 @@ function nextSymbolOwner() {
   return null;
 }
 
+const lerp = (a, b, t) => a + (b - a) * t;
+const progress = () => Math.min(1, Math.max(0, 1 - (game.endsAt - Date.now()) / (CFG.gameSeconds * 1000)));
+const countOn = id => (itemByPhone.get(id) || { size: 0 }).size;
+
 function spawn() {
-  let free = [...players.values()].filter(p => p.clients.size && !itemByPhone.has(p.id));
+  const pr = progress();
+  // al avanzar la partida pueden convivir más cosas en un mismo celu: 1 -> maxPerPhoneEnd
+  const maxPer = Math.min(CFG.maxPerPhoneEnd, 1 + Math.floor(pr * CFG.maxPerPhoneEnd * 1.0));
+  let free = [...players.values()].filter(p => p.clients.size && countOn(p.id) < maxPer);
   if (free.length > 1) free = free.filter(p => p.id !== game.lastPhone);
   if (!free.length) return;
+  // prefiere los celus con menos cosas encima
+  const least = Math.min(...free.map(p => countOn(p.id)));
+  free = free.filter(p => countOn(p.id) === least || Math.random() < 0.3);
   const phone = free[Math.floor(Math.random() * free.length)];
   game.lastPhone = phone.id;
-  const isBomb = Math.random() < CFG.bombChance;
+  const isBomb = Math.random() < lerp(CFG.bombChance, CFG.bombChanceEnd, pr);
   const owner = isBomb ? null : nextSymbolOwner();
   if (!isBomb && !owner) return;
   const ttl = isBomb ? CFG.bombMs : CFG.symbolMs;
-  const it = {
-    id: game.nextItem++, phoneId: phone.id, kind: isBomb ? 'bomb' : 'sym', owner: owner ? owner.id : null,
-    x: 0.24 + Math.random() * 0.52, y: 0.18 + Math.random() * 0.64, ttl
-  };
+  const scale = isBomb ? lerp(1, CFG.bombScaleEnd, pr) : lerp(1, CFG.symbolScaleEnd, pr);
+  const it = { id: game.nextItem++, phoneId: phone.id, kind: isBomb ? 'bomb' : 'sym', owner: owner ? owner.id : null, ttl };
   it.timer = setTimeout(() => removeItem(it, 'expire'), ttl);
-  items.set(it.id, it); itemByPhone.set(phone.id, it);
+  items.set(it.id, it);
+  if (!itemByPhone.has(phone.id)) itemByPhone.set(phone.id, new Set());
+  itemByPhone.get(phone.id).add(it);
   broadcast('spawn', {
-    id: it.id, phoneId: it.phoneId, kind: it.kind, owner: it.owner, x: it.x, y: it.y, ttl,
+    id: it.id, phoneId: it.phoneId, kind: it.kind, owner: it.owner, ttl, scale: Math.round(scale * 100) / 100,
     symbol: owner ? owner.skin.symbol : '💣', color: owner ? owner.skin.color : '#222'
   });
 }
@@ -132,7 +145,7 @@ function removeItem(it, reason, extra) {
   if (!items.has(it.id)) return;
   clearTimeout(it.timer);
   items.delete(it.id);
-  if (itemByPhone.get(it.phoneId) === it) itemByPhone.delete(it.phoneId);
+  const set = itemByPhone.get(it.phoneId); if (set) { set.delete(it); if (!set.size) itemByPhone.delete(it.phoneId); }
   broadcast('gone', Object.assign({ id: it.id, phoneId: it.phoneId, kind: it.kind, reason }, extra || {}));
 }
 
@@ -164,8 +177,7 @@ function defuse(pid, itemId) {
 function removePlayer(id) {
   const p = players.get(id);
   if (!p) return;
-  const it = itemByPhone.get(id);
-  if (it) removeItem(it, 'expire');
+  for (const it of [...(itemByPhone.get(id) || [])]) removeItem(it, 'expire');
   for (const res of p.clients) { try { res.end(); } catch (e) { /* nada */ } }
   players.delete(id);
   if (!players.size) { clearTimers(); game.phase = 'lobby'; }
