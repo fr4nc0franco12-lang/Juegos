@@ -10,10 +10,11 @@ Juego para jugar en familia con los celulares apoyados en el centro de la mesa. 
 - A los 60 segundos todos los celus muestran el ranking. Hay botón de revancha.
 
 ## Torneo de duelos (nuevo)
-Desde el menú se elige un juego suelto o el **Campeonato** (los 4 juegos seguidos, puntos 4/3/2/1/0 por puesto):
+Desde el menú se elige un juego suelto o el **Campeonato** (los 5 juegos seguidos, puntos 4/3/2/1/0 por puesto):
 - **Botones** (todos contra todos): el juego de arriba.
 - **Duelo del vaquero** (1 vs 1): salen colores de distracción; tocá solo en **VERDE**. Tocar mal te traba 1,5 s. Gana quien llega a 3.
 - **Tira y afloja** (1 vs 1): tocá con un dedo para empujar la barra hacia el rival.
+- **Papa caliente** (todos contra todos): la papa cae en un celu; si cae en el tuyo, tocala y sale volando a otro al azar. La mecha dura un tiempo secreto; cuando explota, quemadura 🔥 para el dueño del celu. Gana quien tenga menos quemaduras (si empatan, el que tuvo la papa menos tiempo). A mitad de partida aparece una segunda papa.
 - **Globo con preguntas** (1 vs 1): se infla el globo de quien tiene el turno; respondé bien para pasárselo al rival. Si respondés mal, sigue inflándose. El que explota pierde.
 
 Los duelos se sortean al azar, todos a la vez, y se evita repetir rival entre juego y juego. Con cantidad impar hay un descanso; con 3 ganadores se juega un triangular. Las preguntas están en `preguntas.js` (se pueden agregar: `[pregunta, correcta, falsa1, falsa2]`).

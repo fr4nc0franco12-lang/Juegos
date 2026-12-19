@@ -116,6 +116,27 @@ button:disabled{opacity:.45}
 .card{background:#141a27;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700}
 .card .vs{color:#7f8aa3;font-size:13px}.card .st{margin-left:auto;font-size:14px;color:#9aa6bf;font-weight:600;text-align:right}
 .card .w{outline:2px solid #ffd54a;border-radius:8px;padding:0 4px}
+/* papa caliente */
+#pbar{display:flex;align-items:center;gap:12px;padding:8px 14px;background:var(--me,#444);color:#111;font-weight:800}
+#psym{font-size:34px;line-height:1}#pname{font-size:20px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pburn{font-size:30px;white-space:nowrap}#pburn.bump{animation:bump .35s}
+#ptime{font-size:22px;opacity:.7;min-width:34px;text-align:right}
+#pfield{position:relative;flex:1;overflow:hidden;touch-action:none;background:#0b0f17;transition:background .4s}
+#pfield.has{background:#2a1408}
+#pfield.shake{animation:shake .35s}
+#phint{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:17px;color:#7f8aa3;pointer-events:none}
+.pot{--k:1;--s:calc(min(34vw,20vh) * var(--k));position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);margin:calc(var(--s)/-2) 0 0 calc(var(--s)/-2);pointer-events:none;transition:left .7s ease-in-out,top .7s ease-in-out}
+.pot .face{position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:calc(var(--s)*.7);background:radial-gradient(circle,#ffb347 0%,#ff7a1a 55%,transparent 72%);animation:wob .3s infinite alternate}
+.pot.h1 .face{background:radial-gradient(circle,#ff9a3c 0%,#ff5a1a 55%,transparent 72%);animation-duration:.2s}
+.pot.h2 .face{background:radial-gradient(circle,#ff6a2a 0%,#ff2a1a 55%,transparent 74%);animation-duration:.13s}
+.pot.h3 .face{background:radial-gradient(circle,#ff3a1a 0%,#d00 55%,transparent 76%);animation-duration:.07s}
+.pot.land{animation:drop .45s ease-out}
+@keyframes drop{from{transform:translateY(-60vh) scale(.5) rotate(-200deg)}to{transform:none}}
+.pot.fly{transition:transform .35s ease-in,opacity .35s;transform:translateY(-70vh) scale(.5) rotate(200deg);opacity:0}
+.pot.boom .face{animation:none;background:#ff8a1f;border-radius:50%}
+.pot.boom{animation:pop .6s forwards}
+#pburnflash{position:absolute;inset:0;background:#ff5a00;opacity:0;pointer-events:none}
+#pburnflash.on{animation:fl .7s}
 </style>
 </head>
 <body>
@@ -137,6 +158,7 @@ button:disabled{opacity:.45}
       <button class="gbtn" data-mode="botones"><b>🎯 Tocá lo tuyo</b><small>Todos contra todos · 1 minuto · símbolos y bombas</small></button>
       <button class="gbtn" data-mode="vaquero"><b>🤠 Duelo del vaquero</b><small>1 contra 1 · tocá solo con verde</small></button>
       <button class="gbtn" data-mode="tira"><b>💪 Tira y afloja</b><small>1 contra 1 · tocá lo más rápido que puedas</small></button>
+      <button class="gbtn" data-mode="papa"><b>🥔 Papa caliente</b><small>Todos contra todos · que no te explote a vos</small></button>
       <button class="gbtn" data-mode="globo"><b>🎈 Globo con preguntas</b><small>1 contra 1 · respondé antes de que explote</small></button>
       <div class="rules" id="rules"></div>
     </div>
@@ -148,6 +170,12 @@ button:disabled{opacity:.45}
     <div id="bar"><div id="bsym"></div><div id="bname"></div><div id="bscore">0</div><div id="btime">60</div></div>
     <div id="tbar"><i></i></div>
     <div id="field"><div id="flash"></div></div>
+  </section>
+
+  <section id="s-papa" class="screen">
+    <div id="pbar"><div id="psym"></div><div id="pname"></div><div id="pburn">🔥 0</div><div id="ptime">75</div></div>
+    <div id="tbar2" style="height:6px;background:#1b2233"><i style="display:block;height:100%;width:100%;background:var(--me,#888);transition:width 1s linear"></i></div>
+    <div id="pfield"><div id="pburnflash"></div><div id="phint">Si la papa cae en tu celu, ¡tocala para pasarla!</div></div>
   </section>
 
   <section id="s-end" class="screen pad">
@@ -247,7 +275,7 @@ const me = () => P(pid);
 const skinIdx = () => Math.max(0, S.players.findIndex(p => p.id === pid));
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const myMatch = () => S.tour && S.tour.matches.find(m => m.a === pid || m.b === pid);
-const GN = { botones: '🎯 Tocá lo tuyo', vaquero: '🤠 Duelo del vaquero', tira: '💪 Tira y afloja', globo: '🎈 Globo con preguntas' };
+const GN = { botones: '🎯 Tocá lo tuyo', vaquero: '🤠 Duelo del vaquero', tira: '💪 Tira y afloja', globo: '🎈 Globo con preguntas', papa: '🥔 Papa caliente' };
 const RULES = {
   vaquero: 'Van a pasar colores. Tocá la pantalla SOLO cuando se ponga VERDE. Si tocás con otro color, quedás bloqueado un ratito. El primero en llegar a 3 gana.',
   tira: 'Tocá lo más rápido que puedas, en cualquier lado de la pantalla y con UN solo dedo, para empujar la marca hacia tu rival. Gana quien la lleve hasta el final.',
@@ -262,7 +290,8 @@ function renderMenu() {
   const m = me();
   $('#rules').innerHTML =
     `<div><b>🎯 Tocá lo tuyo:</b> cuando aparezca <b>tu símbolo ${m ? m.symbol : ''}</b> en <b>cualquier celu</b>, tocalo: +1.</div>` +
-    `<div>💣 Bomba en el celu de otro: tocala, le resta 1. Bomba en <b>tu celu</b>: arrastrala afuera de la pantalla.</div>`;
+    `<div>💣 Bomba en el celu de otro: tocala, le resta 1. Bomba en <b>tu celu</b>: arrastrala afuera de la pantalla.</div>` +
+    `<div><b>🥔 Papa caliente:</b> si la papa cae en <b>tu celu</b>, tocala y sale volando a otro. Cuando explota, quemadura 🔥 para el dueño de ese celu. Gana el que tenga menos.</div>`;
 }
 function renderEnd() {
   const sorted = [...S.players].sort((a, b) => b.score - a.score);
@@ -393,6 +422,7 @@ function route() {
   if (sc === 'botones') key = 'b:' + S.phase;
   lastKey = key;
   if (sc !== 'duels') leaveDuel();
+  if (sc !== 'papa' && prev === 'papa') clearPapa();
   if (sc !== 'botones' && sc !== 'duels') $('#count').classList.remove('on');
   if (sc === 'menu') { renderMenu(); show('s-menu'); }
   else if (sc === 'botones') {
@@ -400,6 +430,7 @@ function route() {
     else if (S.phase === 'ended') { if (prev !== key) { sfx.end(); vib([80, 60, 80]); } renderEnd(); show('s-end'); }
   }
   else if (sc === 'duels') routeDuel();
+  else if (sc === 'papa') { if (prev !== 'papa') setupPapa(); show('s-papa'); }
   else if (sc === 'results') { if (prev !== 'results') { sfx.end(); } renderResults(); show('s-results'); }
 }
 
@@ -463,6 +494,95 @@ function onDuel(d) {
   }
 }
 
+// ---------- Papa caliente ----------
+const pots = new Map(); // id -> {el, timer, heat, ready}
+let fuseTimer = null;
+function setupPapa() {
+  const m = me(); if (!m) return;
+  $('#app').style.setProperty('--me', m.color);
+  $('#psym').textContent = m.symbol; $('#pname').textContent = m.name;
+  setBurns(S.papa && S.papa.burns ? (S.papa.burns[pid] || 0) : 0, false);
+  $('#ptime').textContent = S.papa ? S.papa.left : 75;
+  clearPapa();
+  const i = $('#tbar2 i'); i.style.transition = 'none'; i.style.width = '100%'; void i.offsetWidth; i.style.transition = '';
+}
+function clearPapa() { pots.forEach(v => { clearTimeout(v.timer); v.el.remove(); }); pots.clear(); stopFuse(); $('#pfield').classList.remove('has'); }
+function setBurns(n, bump) {
+  const el = $('#pburn'); el.textContent = '🔥 ' + n;
+  if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+}
+function hopPot(rec) {
+  const f = $('#pfield'), w = f.clientWidth, h = f.clientHeight, r = rec.el.offsetWidth / 2 + 8;
+  rec.el.style.left = (r + Math.random() * Math.max(1, w - 2 * r)) + 'px';
+  rec.el.style.top = (r + Math.random() * Math.max(1, h - 2 * r - 30)) + 'px';
+  const ms = [1100, 850, 650, 480][rec.heat] || 900;
+  rec.el.style.transitionDuration = (ms / 1000) + 's,' + (ms / 1000) + 's';
+  rec.timer = setTimeout(() => hopPot(rec), ms);
+}
+// Tictac de la mecha: más rápido cuanto más caliente está la papa más caliente de mi celu.
+function stopFuse() { clearTimeout(fuseTimer); fuseTimer = null; }
+function runFuse() {
+  stopFuse(); if (!pots.size) return;
+  const heat = Math.max(...[...pots.values()].map(v => v.heat));
+  sfx.tick(); if (heat >= 2) vib(15);
+  fuseTimer = setTimeout(runFuse, [520, 360, 220, 120][heat]);
+}
+function onPapa(d) {
+  if (d.t === 'tick') { $('#ptime').textContent = d.left; $('#tbar2 i').style.width = (d.left / ((S.papa && S.papa.total) || 75) * 100) + '%'; return; }
+  const rec = pots.get(d.id);
+  if (d.t === 'land') {
+    if (rec && d.phoneId !== pid) { // se fue de mi celu
+      clearTimeout(rec.timer); pots.delete(d.id); rec.el.classList.add('fly'); sfx.whoosh(); setTimeout(() => rec.el.remove(), 380);
+    }
+    if (d.phoneId === pid && !rec) {
+      const el = document.createElement('div'); el.className = 'pot land h' + d.heat;
+      el.style.setProperty('--k', d.scale || 1);
+      el.innerHTML = '<div class="face">🥔</div>';
+      $('#pfield').appendChild(el);
+      const nr = { el, heat: d.heat, ready: Date.now() + 430, timer: null };
+      pots.set(d.id, nr);
+      const f = $('#pfield'); el.style.transition = 'none';
+      el.style.left = (f.clientWidth * (0.25 + Math.random() * 0.5)) + 'px'; el.style.top = (f.clientHeight * (0.25 + Math.random() * 0.4)) + 'px';
+      void el.offsetWidth; el.style.transition = '';
+      nr.timer = setTimeout(() => { el.classList.remove('land'); hopPot(nr); }, 450);
+      vib([40, 30, 40]); tone(300, .2, 'triangle', .15, 0, 600);
+    }
+  } else if (d.t === 'heat') {
+    if (rec) { rec.heat = d.heat; rec.el.classList.remove('h0', 'h1', 'h2', 'h3'); rec.el.classList.add('h' + d.heat); }
+  } else if (d.t === 'boom') {
+    if (d.burns) { S.papa = S.papa || {}; S.papa.burns = d.burns; }
+    if (rec) {
+      clearTimeout(rec.timer); pots.delete(d.id);
+      rec.el.classList.add('boom'); rec.el.querySelector('.face').textContent = '💥';
+      setTimeout(() => rec.el.remove(), 620);
+    }
+    if (d.phoneId === pid) {
+      sfx.boom(); vib([250, 80, 250]);
+      setBurns(d.burns ? d.burns[pid] : '?', true);
+      const f = $('#pfield'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
+      const fl = $('#pburnflash'); fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on');
+    } else { const v = P(d.phoneId); if (v) { tone(180, .3, 'sawtooth', .08); floatPapa(`💥 ${v.symbol} ${v.name}`); } }
+  }
+  $('#pfield').classList.toggle('has', pots.size > 0);
+  if (pots.size && !fuseTimer) runFuse(); else if (!pots.size) stopFuse();
+}
+function floatPapa(txt) {
+  const f = document.createElement('div'); f.className = 'float'; f.textContent = txt;
+  f.style.cssText = 'left:0;right:0;text-align:center;top:40%;font-size:30px;color:#ffb347'; $('#pfield').appendChild(f); setTimeout(() => f.remove(), 850);
+}
+// Toque generoso: vale tocar cerca de la papa (aunque se esté moviendo).
+$('#pfield').addEventListener('pointerdown', ev => {
+  ev.preventDefault(); unlock();
+  let best = null, bd = 1e9;
+  pots.forEach((v, id) => {
+    if (Date.now() < v.ready) return;
+    const b = v.el.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    const dd = Math.hypot(ev.clientX - cx, ev.clientY - cy);
+    if (dd < b.width / 2 + 40 && dd < bd) { bd = dd; best = id; }
+  });
+  if (best != null) { const v = pots.get(best); v.el.style.left = getComputedStyle(v.el).left; v.el.style.top = getComputedStyle(v.el).top; api('/api/papa', { item: best }); }
+});
+
 // ---------- Conexión ----------
 function connect() {
   if (es) es.close();
@@ -482,6 +602,7 @@ function connect() {
   es.addEventListener('spawn', e => { const d = JSON.parse(e.data); if (d.phoneId === pid) addItem(d); });
   es.addEventListener('gone', e => onGone(JSON.parse(e.data)));
   es.addEventListener('duel', e => onDuel(JSON.parse(e.data)));
+  es.addEventListener('papa', e => onPapa(JSON.parse(e.data)));
   es.onerror = () => { if (es.readyState === 2) { pid = ''; store.set('tlt_pid', ''); S.players = []; route(); } };
 }
 

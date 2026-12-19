@@ -30,11 +30,18 @@ const CFG = {
   // Globo con preguntas
   gloFullSec: 14,       // segundos que tarda en explotar un globo que se infla sin parar
   gloAccel: 25,         // se acelera con el tiempo (más chico = más rápido)
-  gloWrongPenalty: 0.05 // lo que se infla de golpe al responder mal
+  gloWrongPenalty: 0.05, // lo que se infla de golpe al responder mal
+  // Papa caliente (todos contra todos)
+  papaSeconds: Number(process.env.PAPA_SECONDS) || 75,    // duración de la partida
+  papaFuseMin: 5000,    // la mecha de cada papa dura entre estos dos tiempos (no se sabe cuánto)
+  papaFuseMax: 13000,
+  papaSecondAt: 0.45,   // a partir de este punto de la partida hay DOS papas a la vez
+  papaRespawnMs: 1600,  // cuánto tarda en aparecer una papa nueva después de explotar
+  papaLandMs: 450       // al caer en un celu, durante este rato todavía no se puede tocar
 };
 const POINTS = [4, 3, 2, 1, 0, 0]; // puntos del campeonato por puesto
-const CHAMP_ORDER = ['botones', 'vaquero', 'tira', 'globo'];
-const GAME_NAMES = { botones: 'Tocá lo tuyo', vaquero: 'Duelo del vaquero', tira: 'Tira y afloja', globo: 'Globo con preguntas' };
+const CHAMP_ORDER = ['botones', 'vaquero', 'papa', 'tira', 'globo'];
+const GAME_NAMES = { botones: 'Tocá lo tuyo', vaquero: 'Duelo del vaquero', tira: 'Tira y afloja', globo: 'Globo con preguntas', papa: 'Papa caliente' };
 
 const SKINS = [
   { color: '#FFC800', symbol: '👑' }, { color: '#FF4D4D', symbol: '⭐' },
@@ -47,6 +54,7 @@ const players = new Map();      // id -> {id,name,skin,score,clients:Set,lastSee
 const items = new Map();        // juego de botones
 const itemByPhone = new Map();
 const game = { phase: 'idle', left: 0, endsAt: 0, bag: [], lastPhone: null, nextItem: 1, t: {} };
+const pg = { phase: 'idle', left: 0, endsAt: 0, startAt: 0, t: {}, pots: new Map(), next: 1, burns: new Map(), hold: new Map() };
 const S = { scene: 'menu', mode: 'single', key: null, qi: 0, total: new Map(), tour: null, results: null, history: new Set(), nextMatch: 1 };
 
 const pub = p => ({ id: p.id, name: p.name, color: p.skin.color, symbol: p.skin.symbol, score: p.score, pts: S.total.get(p.id) || 0, connected: p.clients.size > 0 });
@@ -65,6 +73,7 @@ function tourPub() {
 }
 const snapshot = () => ({
   scene: S.scene, phase: game.phase, left: game.left, total: CFG.gameSeconds, max: CFG.maxPlayers,
+  papa: { phase: pg.phase, left: pg.left, total: CFG.papaSeconds, burns: Object.fromEntries(pg.burns) },
   mode: S.mode, key: S.key, players: [...players.values()].map(pub), tour: tourPub(), results: S.results
 });
 
@@ -203,6 +212,119 @@ function defuse(pid, itemId) {
 }
 
 // =====================================================================
+//  PAPA CALIENTE (todos contra todos)
+//  La papa aparece en un celu. Si la tocás, sale volando a OTRO celu al azar.
+//  Cuando se le termina la mecha (tiempo secreto), explota: quemadura para
+//  el dueño del celu donde estaba. Gana el que tiene menos quemaduras.
+// =====================================================================
+function clearPapa() {
+  for (const k of Object.keys(pg.t)) { clearTimeout(pg.t[k]); clearInterval(pg.t[k]); }
+  pg.t = {};
+  for (const pot of pg.pots.values()) { clearTimeout(pot.fuse); clearTimeout(pot.heatT); }
+  pg.pots.clear();
+}
+const papaEvt = (t, extra) => broadcast('papa', Object.assign({ t }, extra || {}));
+const papaProgress = () => Math.min(1, Math.max(0, 1 - (pg.endsAt - Date.now()) / (CFG.papaSeconds * 1000)));
+const potHeat = pot => Math.min(3, Math.floor(4 * (Date.now() - pot.born) / (pot.fuseAt - pot.born)));
+
+function startPapa() {
+  clearPapa();
+  pg.burns = new Map(); pg.hold = new Map();
+  for (const p of online()) { pg.burns.set(p.id, 0); pg.hold.set(p.id, 0); }
+  S.scene = 'papa'; pg.phase = 'countdown'; pg.left = CFG.papaSeconds;
+  broadcastState();
+  let n = FAST ? 0 : CFG.countdownFrom;
+  const step = () => {
+    broadcast('count', { n });
+    if (n === 0) {
+      pg.phase = 'playing'; pg.startAt = Date.now(); pg.endsAt = Date.now() + CFG.papaSeconds * 1000; pg.left = CFG.papaSeconds;
+      broadcastState();
+      pg.t.tick = setInterval(() => { pg.left = Math.max(0, Math.round((pg.endsAt - Date.now()) / 1000)); papaEvt('tick', { left: pg.left }); }, 1000);
+      pg.t.end = setTimeout(finishPapa, CFG.papaSeconds * 1000);
+      pg.t.spawn1 = setTimeout(() => spawnPot(), 600);
+      pg.t.spawn2 = setTimeout(() => spawnPot(), CFG.papaSeconds * 1000 * CFG.papaSecondAt);
+      return;
+    }
+    n--; pg.t.count = setTimeout(step, 1000);
+  };
+  step();
+}
+
+function pickPhone(exclude) {
+  const list = online().filter(p => !exclude.includes(p.id));
+  const pool = list.length ? list : online();
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+}
+
+function landPot(pot, phoneId, from) {
+  const now = Date.now();
+  if (pot.phoneId && pot.since) pg.hold.set(pot.phoneId, (pg.hold.get(pot.phoneId) || 0) + (now - pot.since));
+  pot.from = from || null; pot.phoneId = phoneId; pot.since = now; pot.landAt = now + CFG.papaLandMs;
+  papaEvt('land', { id: pot.id, phoneId, from: pot.from, heat: potHeat(pot), scale: Math.round((1 - 0.3 * papaProgress()) * 100) / 100 });
+}
+
+function spawnPot() {
+  if (pg.phase !== 'playing') return;
+  const phone = pickPhone([]); if (!phone) return;
+  const now = Date.now();
+  const pot = { id: pg.next++, born: now, fuseAt: now + rnd(CFG.papaFuseMin, CFG.papaFuseMax) * (FAST ? 0.2 : 1), heat: 0 };
+  pg.pots.set(pot.id, pot);
+  landPot(pot, phone.id, null);
+  pot.fuse = setTimeout(() => explodePot(pot), pot.fuseAt - now);
+  const heatLoop = () => {
+    if (!pg.pots.has(pot.id)) return;
+    const h = potHeat(pot);
+    if (h !== pot.heat) { pot.heat = h; papaEvt('heat', { id: pot.id, heat: h }); }
+    pot.heatT = setTimeout(heatLoop, 250);
+  };
+  heatLoop();
+}
+
+function explodePot(pot) {
+  if (!pg.pots.has(pot.id) || pg.phase !== 'playing') return;
+  clearTimeout(pot.heatT);
+  pg.pots.delete(pot.id);
+  const victim = pot.phoneId;
+  pg.hold.set(victim, (pg.hold.get(victim) || 0) + (Date.now() - pot.since));
+  pg.burns.set(victim, (pg.burns.get(victim) || 0) + 1);
+  papaEvt('boom', { id: pot.id, phoneId: victim, burns: Object.fromEntries(pg.burns) });
+  const left = pg.endsAt - Date.now();
+  if (left > CFG.papaRespawnMs + 2500) pg.t['re' + pot.id] = setTimeout(spawnPot, CFG.papaRespawnMs);
+}
+
+// Tocaron la papa en el celu `pid` -> sale volando a otro celu al azar.
+function passPot(pid, potId) {
+  const pot = pg.pots.get(potId);
+  if (!pot || pg.phase !== 'playing' || pot.phoneId !== pid || Date.now() < pot.landAt) return false;
+  const exclude = online().length > 2 && pot.from ? [pid, pot.from] : [pid];
+  const dest = pickPhone(exclude); if (!dest || dest.id === pid) return false;
+  landPot(pot, dest.id, pid);
+  return true;
+}
+
+// Si un celu se desconecta con la papa encima, la papa se va a otro.
+function papaCheckOffline() {
+  if (pg.phase !== 'playing') return;
+  if (online().length < 2) { finishPapa(); return; }
+  for (const pot of pg.pots.values()) { const p = players.get(pot.phoneId); if (!p || !p.clients.size) { const d = pickPhone([pot.phoneId]); if (d) landPot(pot, d.id, null); } }
+}
+
+function finishPapa() {
+  if (pg.phase !== 'playing' && pg.phase !== 'countdown') return;
+  for (const pot of pg.pots.values()) if (pot.since) pg.hold.set(pot.phoneId, (pg.hold.get(pot.phoneId) || 0) + (Date.now() - pot.since));
+  clearPapa();
+  pg.phase = 'ended'; pg.left = 0;
+  const ids = [...pg.burns.keys()].filter(id => players.has(id));
+  ids.sort((a, b) => (pg.burns.get(a) - pg.burns.get(b)) || (pg.hold.get(a) - pg.hold.get(b)));
+  const groups = [];
+  ids.forEach(id => { const g = groups[groups.length - 1]; if (g && pg.burns.get(g[0]) === pg.burns.get(id) && Math.abs(pg.hold.get(g[0]) - pg.hold.get(id)) < 100) g.push(id); else groups.push([id]); });
+  const detail = {};
+  ids.forEach(id => { const b = pg.burns.get(id); detail[id] = (b === 1 ? '1 quemadura' : b + ' quemaduras') + ' · tuvo la papa ' + (pg.hold.get(id) / 1000).toFixed(1) + ' s'; });
+  pg.phase = 'idle';
+  showResults('papa', groups, detail);
+}
+
+// =====================================================================
 //  CAMPEONATO / RESULTADOS
 // =====================================================================
 function showResults(key, groups, detail) {
@@ -224,11 +346,15 @@ function showResults(key, groups, detail) {
 function launch(key) {
   S.key = key;
   if (key === 'botones') { startBotones(); return { ok: true }; }
+  if (key === 'papa') {
+    if (online().length < 2) return { ok: false, error: 'Para la papa caliente hacen falta al menos 2 jugadores.' };
+    startPapa(); return { ok: true };
+  }
   return startTour(key);
 }
 
 function goMenu() {
-  clearGameTimers(); clearTour();
+  clearGameTimers(); clearTour(); clearPapa(); pg.phase = 'idle';
   S.scene = 'menu'; S.results = null; S.mode = 'single'; S.key = null; S.total = new Map(); S.qi = 0;
   game.phase = 'idle';
   broadcastState();
@@ -508,7 +634,7 @@ const DUELS = { vaquero: { begin: vq.begin, act: vq.act }, tira: { begin: tug.be
 // =====================================================================
 //  Jugadores y limpieza
 // =====================================================================
-const busy = () => S.scene === 'duels' || (S.scene === 'botones' && game.phase !== 'ended');
+const busy = () => S.scene === 'duels' || S.scene === 'papa' || (S.scene === 'botones' && game.phase !== 'ended');
 
 function removePlayer(id) {
   const p = players.get(id); if (!p) return;
@@ -524,6 +650,7 @@ setInterval(() => {
     for (const p of [...players.values()]) if (!p.clients.size && now - p.lastSeen > 30000) removePlayer(p.id);
   }
   checkForfeits();
+  papaCheckOffline();
 }, 4000);
 setInterval(() => { for (const p of players.values()) for (const res of p.clients) res.write(': ping\n\n'); }, 15000);
 
@@ -590,6 +717,7 @@ function handleApi(req, res, route) {
       if (m && (pid === m.a || pid === m.b) && S.tour) DUELS[S.tour.game].act(m, pid, body);
       return json(res, 200, { ok: true });
     }
+    if (route === '/api/papa') return json(res, 200, { ok: passPot(pid, Number(body.item)) });
     if (route === '/api/tap') return json(res, 200, { ok: tap(pid, Number(body.item)) });
     if (route === '/api/defuse') return json(res, 200, { ok: defuse(pid, Number(body.item)) });
     if (route === '/api/leave') {
