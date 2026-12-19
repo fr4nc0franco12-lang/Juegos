@@ -49,7 +49,7 @@ button:disabled{opacity:.4}
 #flash{position:absolute;inset:0;background:#ff2a2a;opacity:0;pointer-events:none}
 #flash.on{animation:fl .5s}
 @keyframes fl{0%{opacity:.55}100%{opacity:0}}
-.item{--s:min(32vw,19vh);position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s)/-2) 0 0 calc(var(--s)/-2);border-radius:50%;touch-action:none;animation:appear .14s ease-out}
+.item{--k:1;--s:calc(min(32vw,19vh) * var(--k));position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s)/-2) 0 0 calc(var(--s)/-2);border-radius:50%;pointer-events:none;animation:appear .14s ease-out}
 .item .face{position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:calc(var(--s)*.58);background:var(--c);box-shadow:0 0 0 4px #0b0f17,0 6px 22px #0008}
 .item.bomb .face{background:radial-gradient(circle at 35% 30%,#555,#111);animation:wob .35s infinite alternate}
 .item .ring{position:absolute;inset:-12px;border-radius:50%;border:5px solid var(--c);opacity:.9;animation:shrink linear forwards;animation-duration:var(--ttl)}
@@ -249,43 +249,79 @@ async function join() {
 function addItem(d) {
   const el = document.createElement('div');
   el.className = 'item ' + d.kind;
-  el.style.cssText = `left:${d.x * 100}%;top:${d.y * 100}%;--c:${d.color};--ttl:${d.ttl}ms`;
+  el.style.cssText = `--k:${d.scale || 1};--c:${d.color};--ttl:${d.ttl}ms`;
   el.innerHTML = `<div class="ring"></div><div class="face">${d.symbol}</div>`;
-  $('#field').appendChild(el);
-  const rec = { el, d, timer: setTimeout(() => { el.remove(); live.delete(d.id); }, d.ttl + 500) };
+  const field = $('#field');
+  field.appendChild(el);
+  // posición al azar que no se pise con lo que ya hay en pantalla
+  const W = field.clientWidth, H = field.clientHeight, r = el.offsetWidth / 2 + 14;
+  let best = null, bestGap = -1e9;
+  for (let i = 0; i < 30; i++) {
+    const x = r + Math.random() * Math.max(1, W - 2 * r), y = r + Math.random() * Math.max(1, H - 2 * r);
+    let gap = 1e9; live.forEach(o => { gap = Math.min(gap, Math.hypot(x - o.cx, y - o.cy) - (r + o.r)); });
+    if (gap > bestGap) { bestGap = gap; best = { x, y }; }
+    if (gap >= 10) break;
+  }
+  el.style.left = best.x + 'px'; el.style.top = best.y + 'px';
+  const rec = { el, d, cx: best.x, cy: best.y, r, timer: setTimeout(() => { el.remove(); live.delete(d.id); }, d.ttl + 500) };
   live.set(d.id, rec);
-  if (d.kind === 'sym') {
-    el.addEventListener('pointerdown', ev => { ev.preventDefault(); if (el.classList.contains('pop')) return; el.classList.add('pop'); api('/api/tap', { item: d.id }); });
-  } else bombInput(el, d);
 }
 
-function bombInput(el, d) {
-  let sx = 0, sy = 0, dx = 0, dy = 0, dragging = false, moved = 0, done = false;
-  el.addEventListener('pointerdown', ev => {
-    if (done) return; ev.preventDefault(); el.setPointerCapture(ev.pointerId);
-    dragging = true; sx = ev.clientX; sy = ev.clientY; moved = 0;
+// Un solo control para todo el campo: agarra el elemento MÁS CERCANO al dedo (con margen de perdón),
+// así no hace falta acertar justo al círculo.
+const FORGIVE = 30;
+const drags = new Map(); // pointerId -> {id, rec, sx, sy, t0, moved, done}
+
+function pick(x, y) {
+  let best = null, bd = 1e9;
+  live.forEach(rec => {
+    if (rec.el.classList.contains('pop') || rec.el.classList.contains('away') || rec.el.classList.contains('boom') || rec.busy) return;
+    const b = rec.el.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    const dist = Math.hypot(x - cx, y - cy) - b.width / 2;
+    if (dist <= FORGIVE && dist < bd) { bd = dist; best = rec; }
   });
-  el.addEventListener('pointermove', ev => {
-    if (!dragging || done) return;
-    dx = ev.clientX - sx; dy = ev.clientY - sy; moved = Math.max(moved, Math.hypot(dx, dy));
-    el.style.transform = `translate(${dx}px,${dy}px)`;
-    const r = el.getBoundingClientRect(), f = $('#field').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, m = 14;
-    if (cx < f.left + m || cx > f.right - m || cy < f.top + m || cy > f.bottom - m) {
-      done = true; dragging = false;
-      el.style.transform = `translate(${dx * 3}px,${dy * 3}px)`; el.classList.add('away');
-      sfx.whoosh(); api('/api/defuse', { item: d.id });
-    }
-  });
-  const up = () => {
-    if (!dragging || done) return; dragging = false;
-    if (moved < 14) { done = true; api('/api/tap', { item: d.id }); }
-  };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { dragging = false; });
+  return best;
 }
+
+function defuse(rec) {
+  if (rec.busy) return; rec.busy = true;
+  const el = rec.el, m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(el.style.transform || '');
+  const dx = m ? +m[1] : 0, dy = m ? +m[2] : 0, len = Math.hypot(dx, dy) || 1;
+  el.classList.add('away'); el.style.transform = `translate(${dx / len * 600}px,${dy / len * 600}px)`;
+  sfx.whoosh(); api('/api/defuse', { item: rec.d.id });
+}
+
+const fieldEl = $('#field');
+fieldEl.addEventListener('pointerdown', ev => {
+  ev.preventDefault();
+  const rec = pick(ev.clientX, ev.clientY); if (!rec) return;
+  if (rec.d.kind === 'sym') { rec.el.classList.add('pop'); api('/api/tap', { item: rec.d.id }); return; }
+  try { fieldEl.setPointerCapture(ev.pointerId); } catch (e) {}
+  rec.busy = true; // este dedo la tiene agarrada
+  drags.set(ev.pointerId, { rec, sx: ev.clientX, sy: ev.clientY, t0: performance.now(), moved: 0 });
+});
+fieldEl.addEventListener('pointermove', ev => {
+  const g = drags.get(ev.pointerId); if (!g || g.done) return;
+  const dx = ev.clientX - g.sx, dy = ev.clientY - g.sy; g.moved = Math.max(g.moved, Math.hypot(dx, dy));
+  g.rec.el.style.transform = `translate(${dx}px,${dy}px)`;
+  const r = g.rec.el.getBoundingClientRect(), f = fieldEl.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const outside = cx < f.left + 14 || cx > f.right - 14 || cy < f.top + 14 || cy > f.bottom - 14;
+  if (g.moved >= 80 || outside) { g.done = true; g.rec.busy = false; defuse(g.rec); }   // arrastre corto o fuera de pantalla
+});
+const endDrag = ev => {
+  const g = drags.get(ev.pointerId); if (!g) return; drags.delete(ev.pointerId);
+  if (g.done) return;
+  const dt = Math.max(1, performance.now() - g.t0);
+  g.rec.busy = false;
+  if (g.moved >= 30 && g.moved / dt >= 0.45) { defuse(g.rec); return; }          // manotazo rápido
+  if (g.moved < 20) { g.rec.busy = true; api('/api/tap', { item: g.rec.d.id }); } // toque: la bomba explota
+};
+fieldEl.addEventListener('pointerup', endDrag);
+fieldEl.addEventListener('pointercancel', endDrag);
 
 function floatText(txt, x, y, color) {
   const f = document.createElement('div'); f.className = 'float'; f.textContent = txt;
-  f.style.cssText = `left:${x}%;top:${y}%;color:${color}`; $('#field').appendChild(f); setTimeout(() => f.remove(), 850);
+  f.style.cssText = `left:${x}px;top:${y}px;color:${color}`; $('#field').appendChild(f); setTimeout(() => f.remove(), 850);
 }
 
 function onGone(g) {
@@ -301,8 +337,8 @@ function onGone(g) {
   if (!rec) return;
   clearTimeout(rec.timer); live.delete(g.id);
   const el = rec.el;
-  if (g.reason === 'hit') { el.classList.add('pop'); if (g.owner === pid) floatText('+1', rec.d.x * 100 - 6, rec.d.y * 100 - 10, '#fff'); setTimeout(() => el.remove(), 300); }
-  else if (g.reason === 'boom') { el.classList.add('boom'); el.querySelector('.face').textContent = '💥'; floatText('-1', rec.d.x * 100 - 6, rec.d.y * 100 - 10, '#ff6b6b'); setTimeout(() => el.remove(), 520); }
+  if (g.reason === 'hit') { el.classList.add('pop'); if (g.owner === pid) floatText('+1', rec.cx - 18, rec.cy - rec.r - 20, '#fff'); setTimeout(() => el.remove(), 300); }
+  else if (g.reason === 'boom') { el.classList.add('boom'); el.querySelector('.face').textContent = '💥'; floatText('-1', rec.cx - 18, rec.cy - rec.r - 20, '#ff6b6b'); setTimeout(() => el.remove(), 520); }
   else if (g.reason === 'defused') setTimeout(() => el.remove(), 380);
   else { el.classList.add('pop'); setTimeout(() => el.remove(), 300); }
 }
