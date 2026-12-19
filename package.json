@@ -1,0 +1,8 @@
+{
+  "name": "toca-lo-tuyo",
+  "version": "1.0.0",
+  "description": "Juego de reflejos para celulares en la mesa",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

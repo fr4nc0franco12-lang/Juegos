@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<title>Tocá lo tuyo</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:#0b0f17;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;touch-action:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#app.flip{transform:rotate(180deg)}
+.screen{display:none;flex:1;flex-direction:column;min-height:0}
+.screen.on{display:flex}
+.pad{padding:22px 20px;gap:14px}
+h1{margin:0;font-size:34px;letter-spacing:-.5px}
+h2{margin:0;font-size:22px}
+p{margin:0;color:#aab3c5;line-height:1.4}
+input{font:inherit;font-size:22px;padding:14px 16px;border-radius:14px;border:2px solid #2a3347;background:#141a27;color:#fff;width:100%;-webkit-user-select:text;user-select:text;outline:none}
+input:focus{border-color:#5b8cff}
+button{font:inherit;font-weight:700;font-size:20px;padding:16px 18px;border-radius:16px;border:0;background:#5b8cff;color:#fff;touch-action:manipulation}
+button:active{transform:scale(.97)}
+button.ghost{background:#1b2233;color:#cdd5e6;font-size:16px;padding:10px 14px;font-weight:600}
+button:disabled{opacity:.4}
+.row{display:flex;gap:10px;align-items:center}
+.grow{flex:1}
+.err{color:#ff7b7b;min-height:20px}
+/* lobby */
+#plist{display:flex;flex-direction:column;gap:8px;overflow:auto;touch-action:pan-y}
+.chip{display:flex;align-items:center;gap:12px;background:#141a27;border-radius:16px;padding:10px 14px;border-left:8px solid var(--c)}
+.chip .s{font-size:30px}
+.chip .n{font-size:20px;font-weight:700}
+.chip .off{opacity:.45}
+.rules{background:#101624;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:15px;color:#c3cbdc}
+.rules b{color:#fff}
+/* juego */
+#bar{display:flex;align-items:center;gap:12px;padding:8px 14px;background:var(--me,#444);color:#111;font-weight:800}
+#bsym{font-size:34px;line-height:1}
+#bname{font-size:20px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bscore{font-size:36px;min-width:48px;text-align:right}
+#bscore.bump{animation:bump .35s}
+#btime{font-size:22px;opacity:.7;min-width:34px;text-align:right}
+@keyframes bump{40%{transform:scale(1.5)}}
+#tbar{height:6px;background:#1b2233}
+#tbar i{display:block;height:100%;width:100%;background:var(--me,#888);transition:width 1s linear}
+#field{position:relative;flex:1;overflow:hidden;touch-action:none}
+#field.shake{animation:shake .35s}
+@keyframes shake{20%{transform:translate(-12px,6px)}40%{transform:translate(10px,-8px)}60%{transform:translate(-8px,6px)}80%{transform:translate(6px,-4px)}}
+#flash{position:absolute;inset:0;background:#ff2a2a;opacity:0;pointer-events:none}
+#flash.on{animation:fl .5s}
+@keyframes fl{0%{opacity:.55}100%{opacity:0}}
+.item{--s:min(32vw,19vh);position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s)/-2) 0 0 calc(var(--s)/-2);border-radius:50%;touch-action:none;animation:appear .14s ease-out}
+.item .face{position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:calc(var(--s)*.58);background:var(--c);box-shadow:0 0 0 4px #0b0f17,0 6px 22px #0008}
+.item.bomb .face{background:radial-gradient(circle at 35% 30%,#555,#111);animation:wob .35s infinite alternate}
+.item .ring{position:absolute;inset:-12px;border-radius:50%;border:5px solid var(--c);opacity:.9;animation:shrink linear forwards;animation-duration:var(--ttl)}
+.item.bomb .ring{border-color:#ff5a5a}
+@keyframes shrink{from{transform:scale(1.35);opacity:.9}to{transform:scale(1);opacity:.15}}
+@keyframes appear{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes wob{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+.item.pop{animation:pop .28s forwards;pointer-events:none}
+@keyframes pop{to{transform:scale(1.7);opacity:0}}
+.item.boom .face{animation:none;background:#ff8a1f}
+.item.boom{animation:pop .5s forwards;pointer-events:none}
+.item.away{transition:transform .35s ease-in,opacity .35s;opacity:0;pointer-events:none}
+.float{position:absolute;font-size:44px;font-weight:900;pointer-events:none;animation:up .8s forwards;text-shadow:0 2px 10px #000}
+@keyframes up{to{transform:translateY(-90px);opacity:0}}
+#count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0b0f17e8;font-size:42vmin;font-weight:900;z-index:5}
+#count.on{display:flex}
+/* resultados */
+.rank{display:flex;align-items:center;gap:12px;background:#141a27;border-radius:16px;padding:12px 14px;border-left:8px solid var(--c)}
+.rank .pos{font-size:26px;width:40px}
+.rank .s{font-size:30px}
+.rank .n{font-size:20px;font-weight:700;flex:1}
+.rank .pt{font-size:30px;font-weight:900}
+.rank.win{background:#2a2410}
+#winner{font-size:28px;font-weight:800;text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <section id="s-join" class="screen pad on" style="justify-content:center">
+    <h1>🎯 Tocá lo tuyo</h1>
+    <p>Poné tu nombre y entrá. Todos los celus tienen que estar en el mismo WiFi.</p>
+    <input id="name" maxlength="12" placeholder="Tu nombre" autocomplete="off">
+    <button id="btn-join">Entrar</button>
+    <div class="err" id="join-err"></div>
+  </section>
+
+  <section id="s-lobby" class="screen pad">
+    <div class="row"><h2 class="grow">Sala de espera</h2>
+      <button class="ghost" id="btn-sound">🔊</button><button class="ghost" id="btn-flip">↻</button></div>
+    <div id="plist"></div>
+    <div class="rules" id="rules"></div>
+    <div class="grow"></div>
+    <p id="lobby-hint" style="text-align:center"></p>
+    <button id="btn-start">¡Empezar!</button>
+    <button class="ghost" id="btn-leave">Salir</button>
+  </section>
+
+  <section id="s-play" class="screen">
+    <div id="bar"><div id="bsym"></div><div id="bname"></div><div id="bscore">0</div><div id="btime">60</div></div>
+    <div id="tbar"><i></i></div>
+    <div id="field"><div id="flash"></div></div>
+  </section>
+
+  <section id="s-end" class="screen pad">
+    <div class="row"><h2 class="grow">Resultado</h2><button class="ghost" id="btn-flip2">↻</button></div>
+    <div id="winner"></div>
+    <div id="ranks" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div class="grow"></div>
+    <button id="btn-again">🔁 Revancha</button>
+    <button class="ghost" id="btn-leave2">Salir</button>
+  </section>
+
+</div>
+<div id="count"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+
+let pid = store.get('tlt_pid');
+let S = { phase: 'lobby', players: [], left: 0, total: 60 };
+let es = null, lastPhase = '', muted = store.get('tlt_mute') === '1';
+const live = new Map(); // id -> {el, timer}
+
+// ---------- API ----------
+const api = (route, body) => fetch(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ pid }, body)) }).then(r => r.json()).catch(() => ({}));
+
+// ---------- Sonido ----------
+let ac = null;
+function unlock() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} }
+function tone(f, d, type, vol, delay, to) {
+  if (muted || !ac) return;
+  const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
+  g.gain.setValueAtTime(vol || .15, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .02);
+}
+function noise(d, vol) {
+  if (muted || !ac) return;
+  const n = Math.floor(ac.sampleRate * d), b = ac.createBuffer(1, n, ac.sampleRate), c = b.getChannelData(0);
+  for (let i = 0; i < n; i++) c[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = ac.createBufferSource(), g = ac.createGain(), fl = ac.createBiquadFilter();
+  fl.type = 'lowpass'; fl.frequency.value = 600; g.gain.value = vol; s.buffer = b;
+  s.connect(fl).connect(g).connect(ac.destination); s.start();
+}
+const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+const sfx = {
+  pop: () => tone(520, .09, 'triangle', .12, 0, 760),
+  ding: idx => { const f = [523, 659, 784, 988, 440, 587][idx % 6]; tone(f, .12, 'sine', .22); tone(f * 1.5, .18, 'sine', .16, .07); },
+  boom: () => { noise(.45, .7); tone(140, .35, 'sawtooth', .25, 0, 40); },
+  whoosh: () => tone(900, .25, 'sine', .08, 0, 200),
+  beep: () => tone(660, .12, 'square', .1),
+  go: () => { tone(880, .35, 'square', .12); tone(1320, .4, 'square', .1, .05); },
+  end: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .25, 'triangle', .18, i * .13))
+};
+
+// ---------- Pantallas ----------
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+const me = () => S.players.find(p => p.id === pid);
+const skinIdx = () => Math.max(0, S.players.findIndex(p => p.id === pid));
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function renderLobby() {
+  const m = me();
+  $('#plist').innerHTML = S.players.map(p => `<div class="chip" style="--c:${p.color}"><span class="s">${p.symbol}</span><span class="n ${p.connected ? '' : 'off'}">${esc(p.name)}${p.id === pid ? ' (vos)' : ''}</span></div>`).join('');
+  $('#rules').innerHTML =
+    `<div>👀 Cuando aparezca <b>tu símbolo ${m ? m.symbol : ''}</b> en <b>cualquier celu</b>, tocalo: <b>+1</b>. Dura 2 segundos.</div>` +
+    `<div>💣 Si ves una <b>bomba en el celu de otro</b>, tocala: le resta 1.</div>` +
+    `<div>🛡️ Si te sale una bomba en <b>tu celu</b>, <b>arrastrala fuera de la pantalla</b>.</div>`;
+  $('#lobby-hint').textContent = S.players.length < 2 ? 'Con 1 solo jugador podés probar, pero es más lindo de a 2 o más.' : 'Dejen los celus en el centro de la mesa y miren todos.';
+  $('#btn-start').disabled = S.players.length < 1;
+}
+
+function renderEnd() {
+  const sorted = [...S.players].sort((a, b) => b.score - a.score);
+  const top = sorted.length ? sorted[0].score : 0;
+  const winners = sorted.filter(p => p.score === top);
+  $('#winner').innerHTML = (winners.length > 1 ? '🤝 Empate: ' : '🏆 Ganó ') + winners.map(w => esc(w.name)).join(' y ') + '!';
+  $('#ranks').innerHTML = sorted.map((p, i) => `<div class="rank ${p.score === top ? 'win' : ''}" style="--c:${p.color}"><span class="pos">${['🥇', '🥈', '🥉'][i] || (i + 1)}</span><span class="s">${p.symbol}</span><span class="n">${esc(p.name)}${p.id === pid ? ' (vos)' : ''}</span><span class="pt">${p.score}</span></div>`).join('');
+}
+
+function setupPlay() {
+  const m = me(); if (!m) return;
+  $('#app').style.setProperty('--me', m.color);
+  $('#bsym').textContent = m.symbol; $('#bname').textContent = m.name; $('#bscore').textContent = m.score;
+  $('#btime').textContent = S.left;
+  clearField();
+  const i = $('#tbar i'); i.style.transition = 'none'; i.style.width = (S.left / S.total * 100) + '%'; void i.offsetWidth; i.style.transition = '';
+}
+
+function clearField() { live.forEach(v => { clearTimeout(v.timer); v.el.remove(); }); live.clear(); }
+
+function route() {
+  const m = me();
+  if (!m) { show('s-join'); $('#count').classList.remove('on'); return; }
+  if (S.phase !== lastPhase) {
+    if (S.phase === 'countdown' || S.phase === 'playing') setupPlay();
+    if (S.phase === 'ended') { sfx.end(); vib([80, 60, 80]); }
+    lastPhase = S.phase;
+  }
+  if (S.phase === 'lobby') { renderLobby(); show('s-lobby'); $('#count').classList.remove('on'); }
+  else if (S.phase === 'countdown' || S.phase === 'playing') { show('s-play'); }
+  else if (S.phase === 'ended') { renderEnd(); show('s-end'); $('#count').classList.remove('on'); }
+}
+
+// ---------- Conexión ----------
+function connect() {
+  if (es) es.close();
+  es = new EventSource('/events?pid=' + encodeURIComponent(pid));
+  es.addEventListener('state', e => { S = JSON.parse(e.data); route(); });
+  es.addEventListener('tick', e => {
+    const d = JSON.parse(e.data); S.left = d.left;
+    $('#btime').textContent = d.left; $('#tbar i').style.width = (d.left / S.total * 100) + '%';
+  });
+  es.addEventListener('count', e => {
+    const n = JSON.parse(e.data).n, c = $('#count');
+    c.textContent = n === 0 ? '¡YA!' : n; c.classList.add('on');
+    if (n === 0) { sfx.go(); setTimeout(() => c.classList.remove('on'), 500); } else sfx.beep();
+  });
+  es.addEventListener('scores', e => {
+    const sc = JSON.parse(e.data).scores;
+    S.players.forEach(p => { if (sc[p.id] != null) p.score = sc[p.id]; });
+    const m = me(); if (m) { const el = $('#bscore'); if (String(m.score) !== el.textContent) { el.textContent = m.score; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } }
+  });
+  es.addEventListener('spawn', e => { const d = JSON.parse(e.data); if (d.phoneId === pid) addItem(d); });
+  es.addEventListener('gone', e => onGone(JSON.parse(e.data)));
+  es.onerror = () => { if (es.readyState === 2) { pid = ''; store.set('tlt_pid', ''); S.players = []; route(); } };
+}
+
+async function join() {
+  unlock();
+  const name = $('#name').value.trim();
+  if (!name) { $('#join-err').textContent = 'Poné un nombre'; return; }
+  store.set('tlt_name', name);
+  const r = await api('/api/join', { name });
+  if (!r.ok) { $('#join-err').textContent = r.error || 'No pude entrar. ¿Está andando el servidor?'; return; }
+  $('#join-err').textContent = '';
+  pid = r.pid; store.set('tlt_pid', pid);
+  connect();
+}
+
+// ---------- Items ----------
+function addItem(d) {
+  const el = document.createElement('div');
+  el.className = 'item ' + d.kind;
+  el.style.cssText = `left:${d.x * 100}%;top:${d.y * 100}%;--c:${d.color};--ttl:${d.ttl}ms`;
+  el.innerHTML = `<div class="ring"></div><div class="face">${d.symbol}</div>`;
+  $('#field').appendChild(el);
+  const rec = { el, d, timer: setTimeout(() => { el.remove(); live.delete(d.id); }, d.ttl + 500) };
+  live.set(d.id, rec);
+  if (d.kind === 'sym') {
+    el.addEventListener('pointerdown', ev => { ev.preventDefault(); if (el.classList.contains('pop')) return; el.classList.add('pop'); api('/api/tap', { item: d.id }); });
+  } else bombInput(el, d);
+}
+
+function bombInput(el, d) {
+  let sx = 0, sy = 0, dx = 0, dy = 0, dragging = false, moved = 0, done = false;
+  el.addEventListener('pointerdown', ev => {
+    if (done) return; ev.preventDefault(); el.setPointerCapture(ev.pointerId);
+    dragging = true; sx = ev.clientX; sy = ev.clientY; moved = 0;
+  });
+  el.addEventListener('pointermove', ev => {
+    if (!dragging || done) return;
+    dx = ev.clientX - sx; dy = ev.clientY - sy; moved = Math.max(moved, Math.hypot(dx, dy));
+    el.style.transform = `translate(${dx}px,${dy}px)`;
+    const r = el.getBoundingClientRect(), f = $('#field').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, m = 14;
+    if (cx < f.left + m || cx > f.right - m || cy < f.top + m || cy > f.bottom - m) {
+      done = true; dragging = false;
+      el.style.transform = `translate(${dx * 3}px,${dy * 3}px)`; el.classList.add('away');
+      sfx.whoosh(); api('/api/defuse', { item: d.id });
+    }
+  });
+  const up = () => {
+    if (!dragging || done) return; dragging = false;
+    if (moved < 14) { done = true; api('/api/tap', { item: d.id }); }
+  };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { dragging = false; });
+}
+
+function floatText(txt, x, y, color) {
+  const f = document.createElement('div'); f.className = 'float'; f.textContent = txt;
+  f.style.cssText = `left:${x}%;top:${y}%;color:${color}`; $('#field').appendChild(f); setTimeout(() => f.remove(), 850);
+}
+
+function onGone(g) {
+  const rec = live.get(g.id);
+  if (g.reason === 'hit') {
+    if (g.owner === pid) { sfx.ding(skinIdx()); vib(40); } else if (g.phoneId === pid) sfx.pop();
+  }
+  if (g.reason === 'boom' && g.phoneId === pid) {
+    sfx.boom(); vib([200, 60, 200]);
+    const f = $('#field'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
+    const fl = $('#flash'); fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on');
+  }
+  if (!rec) return;
+  clearTimeout(rec.timer); live.delete(g.id);
+  const el = rec.el;
+  if (g.reason === 'hit') { el.classList.add('pop'); if (g.owner === pid) floatText('+1', rec.d.x * 100 - 6, rec.d.y * 100 - 10, '#fff'); setTimeout(() => el.remove(), 300); }
+  else if (g.reason === 'boom') { el.classList.add('boom'); el.querySelector('.face').textContent = '💥'; floatText('-1', rec.d.x * 100 - 6, rec.d.y * 100 - 10, '#ff6b6b'); setTimeout(() => el.remove(), 520); }
+  else if (g.reason === 'defused') setTimeout(() => el.remove(), 380);
+  else { el.classList.add('pop'); setTimeout(() => el.remove(), 300); }
+}
+
+// ---------- Botones ----------
+$('#btn-join').onclick = join;
+$('#name').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
+$('#btn-start').onclick = () => { unlock(); api('/api/start'); };
+$('#btn-again').onclick = () => { unlock(); api('/api/start'); };
+const leave = async () => { await api('/api/leave'); if (es) es.close(); pid = ''; store.set('tlt_pid', ''); S.players = []; lastPhase = ''; show('s-join'); };
+$('#btn-leave').onclick = leave; $('#btn-leave2').onclick = leave;
+const flip = () => { const on = !$('#app').classList.contains('flip'); $('#app').classList.toggle('flip', on); store.set('tlt_flip', on ? '1' : ''); };
+$('#btn-flip').onclick = flip; $('#btn-flip2').onclick = flip;
+if (store.get('tlt_flip')) $('#app').classList.add('flip');
+const paintSound = () => { $('#btn-sound').textContent = muted ? '🔇' : '🔊'; };
+$('#btn-sound').onclick = () => { muted = !muted; store.set('tlt_mute', muted ? '1' : ''); paintSound(); unlock(); sfx.pop(); };
+paintSound();
+
+$('#name').value = store.get('tlt_name');
+// Si ya estaba en la sala (por ejemplo se recargó la página), vuelve a entrar con un toque
+if (pid && $('#name').value) { $('#btn-join').textContent = 'Volver a entrar'; }
+document.addEventListener('contextmenu', e => e.preventDefault());
+})();
+</script>
+</body>
+</html>
