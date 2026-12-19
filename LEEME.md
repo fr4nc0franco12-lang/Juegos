@@ -1,13 +1,17 @@
 # 🎯 Tocá lo tuyo
 
-Juego para jugar en familia con los celulares apoyados en el centro de la mesa. Hasta 6 jugadores, partidas de 1 minuto.
+Juego para jugar en familia con los celulares apoyados en el centro de la mesa. Hasta 10 jugadores, partidas de 1 minuto.
 
 ## Cómo se juega
-- Cada jugador tiene un color y un símbolo (👑 ⭐ 🌙 ☀️ 💎 🔥).
+- Cada jugador tiene un color y un símbolo (👑 ⭐ 🌙 ☀️ 💎 🔥 🌸 💧 🍀 ⚡).
 - Aparecen símbolos en los celus. Cuando ves **tu símbolo** en cualquier celu, lo tocás: **+1**. Desaparece a los 2 segundos.
 - Aparecen **bombas 💣**. Si la bomba está en el celu de otro, la tocás y **le resta 1** al dueño de ese celu.
 - Si la bomba aparece en **tu celu**, la **arrastrás fuera de la pantalla** para desactivarla.
 - A los 60 segundos todos los celus muestran el ranking. Hay botón de revancha.
+
+## Dueño de la partida
+El primero que entra es el dueño (🎮): es el único que elige el juego, da "Seguir", "Revancha" o "Volver al menú". Si se le apaga el celu, pasa a ser dueño el siguiente conectado. En los duelos 1 vs 1 cada pareja igual toca "¡Listo!".
+El dueño tiene un botón **⏹ Terminar** (abajo a la derecha) para cortar cualquier juego o el campeonato y volver al menú.
 
 ## Torneo de duelos (nuevo)
 Desde el menú se elige un juego suelto o el **Campeonato** (los 5 juegos seguidos, puntos 4/3/2/1/0 por puesto):

@@ -91,18 +91,18 @@ button:disabled{opacity:.45}
 #tugT.hit{animation:tt .08s}
 @keyframes tt{50%{transform:scale(1.1)}}
 #tugC{position:absolute;top:8px;right:12px;font-size:22px;font-weight:800;color:#111;opacity:.7;pointer-events:none}
-#glo{display:flex;flex-direction:column;align-items:center;padding:8px 14px 14px;gap:6px}
+#glo{display:flex;flex-direction:column;align-items:center;padding:8px 14px 14px;gap:6px;overflow:hidden}
 .gb{display:flex;flex-direction:column;align-items:center;justify-content:center}
-.gb.rv{flex:0 0 22%}.gb.me{flex:1;min-height:0}
+.gb.rv{display:none}.gb.me{flex:1;min-height:0;width:100%;overflow:hidden;position:relative;z-index:1}
 .gl{font-size:15px;color:#aab3c5}
 .bal{--c:#888;--k:.5;position:relative;width:min(30vw,18vh);height:calc(min(30vw,18vh)*1.18);border-radius:50% 50% 47% 47%;background:radial-gradient(circle at 35% 30%,#fff7,transparent 40%),var(--c);display:flex;align-items:center;justify-content:center;font-size:min(13vw,8vh);transform:scale(var(--k));transition:transform .1s linear;box-shadow:inset -8px -10px 18px #0004}
 .bal::after{content:"";position:absolute;bottom:-9px;left:50%;margin-left:-8px;border:8px solid transparent;border-bottom:12px solid var(--c);border-top:0}
-.bal.me{width:min(48vw,28vh);height:calc(min(48vw,28vh)*1.18);font-size:min(20vw,12vh)}
+.bal.me{width:min(56vw,28vh);height:calc(min(56vw,28vh)*1.18);font-size:min(24vw,12vh)}
 .bal.on{outline:5px solid #fff;outline-offset:6px}
 .bal.hot{animation:hot .12s infinite alternate}
 @keyframes hot{from{rotate:-2deg}to{rotate:2deg}}
 .bal.dead{animation:pop .5s forwards}
-#gq{flex:0 0 40%;display:flex;flex-direction:column;gap:8px;width:100%;justify-content:center}
+#gq{flex:0 0 auto;position:relative;z-index:2;background:#0b0f17;padding-top:6px;display:flex;flex-direction:column;gap:8px;width:100%;justify-content:center}
 #gqt{font-size:21px;font-weight:700;text-align:center;line-height:1.2;color:#fff}
 .gopt{background:#1b2233;border:2px solid #2d3853;font-size:20px;padding:13px 10px;border-radius:14px;color:#fff;text-align:center;touch-action:manipulation}
 .gopt:active{background:#2d3853}
@@ -137,6 +137,9 @@ button:disabled{opacity:.45}
 .pot.boom{animation:pop .6s forwards}
 #pburnflash{position:absolute;inset:0;background:#ff5a00;opacity:0;pointer-events:none}
 #pburnflash.on{animation:fl .7s}
+#btn-end{position:absolute;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;display:none;font-size:14px;padding:8px 12px;background:#3a1420;color:#ffb3c1;border-radius:12px;opacity:.85}
+#btn-end.on{display:block}
+.owait{color:#cdd5e6;text-align:center;font-weight:700;padding:8px}
 </style>
 </head>
 <body>
@@ -205,6 +208,8 @@ button:disabled{opacity:.45}
     <div id="scards" class="scroll" style="display:flex;flex-direction:column;gap:8px"></div>
     <div id="stri" class="scroll" style="display:flex;flex-direction:column;gap:6px"></div>
   </section>
+
+  <button id="btn-end">⏹ Terminar</button>
 
   <section id="s-results" class="screen pad">
     <div class="row"><h2 class="grow" id="rt"></h2><button class="ghost" id="btn-flip4">↻</button></div>
@@ -282,11 +287,17 @@ const RULES = {
   globo: 'Tu globo se infla mientras te toca. Respondé bien para frenarlo y pasarle el turno al rival. Si respondés mal, sigue inflándose. El globo que explota pierde.'
 };
 const flip = () => { const on = !$('#app').classList.contains('flip'); $('#app').classList.toggle('flip', on); store.set('tlt_flip', on ? '1' : ''); };
-const chip = p => `<div class="chip" style="--c:${p.color}"><span class="s">${p.symbol}</span><span class="n ${p.connected ? '' : 'off'}">${esc(p.name)}${p.id === pid ? ' (vos)' : ''}</span></div>`;
+const isOwner = () => S.owner === pid;
+const ownerName = () => { const o = P(S.owner); return o ? `${o.symbol} ${o.name}` : 'el dueño'; };
+const chip = p => `<div class="chip" style="--c:${p.color}"><span class="s">${p.symbol}</span><span class="n ${p.connected ? '' : 'off'}">${esc(p.name)}${p.id === pid ? ' (vos)' : ''}${p.id === S.owner ? ' 🎮' : ''}</span></div>`;
 
 // ---------- Pantallas: menú / botones ----------
 function renderMenu() {
   $('#plist').innerHTML = S.players.map(chip).join('');
+  const own = isOwner();
+  document.querySelectorAll('.gbtn').forEach(b => { b.disabled = !own; });
+  $('#menu-err').textContent = own ? '🎮 Sos el dueño de la partida: elegís el juego.' : `Elige el juego ${esc(ownerName())} 🎮 (dueño de la partida)`;
+  $('#menu-err').style.color = '#cdd5e6';
   const m = me();
   $('#rules').innerHTML =
     `<div><b>🎯 Tocá lo tuyo:</b> cuando aparezca <b>tu símbolo ${m ? m.symbol : ''}</b> en <b>cualquier celu</b>, tocalo: +1.</div>` +
@@ -294,10 +305,12 @@ function renderMenu() {
     `<div><b>🥔 Papa caliente:</b> si la papa cae en <b>tu celu</b>, tocala y sale volando a otro. Cuando explota, quemadura 🔥 para el dueño de ese celu. Gana el que tenga menos.</div>`;
 }
 function renderEnd() {
+  const own = isOwner(); $('#btn-again').style.display = own ? '' : 'none'; $('#btn-menu1').style.display = own ? '' : 'none';
   const sorted = [...S.players].sort((a, b) => b.score - a.score);
   const top = sorted.length ? sorted[0].score : 0;
   const winners = sorted.filter(p => p.score === top);
   $('#winner').innerHTML = (winners.length > 1 ? '🤝 Empate: ' : '🏆 Ganó ') + winners.map(w => esc(w.name)).join(' y ') + '!';
+  if (!isOwner()) $('#winner').innerHTML += `<div class="owait">Esperando a ${esc(ownerName())}…</div>`;
   $('#ranks').innerHTML = sorted.map((p, i) => `<div class="rank ${p.score === top ? 'win' : ''}" style="--c:${p.color}"><span class="pos">${['🥇', '🥈', '🥉'][i] || (i + 1)}</span><span class="s">${p.symbol}</span><span class="n">${esc(p.name)}${p.id === pid ? ' (vos)' : ''}</span><span class="pt">${p.score}</span></div>`).join('');
 }
 function setupPlay() {
@@ -408,7 +421,9 @@ function renderResults() {
   } else { const w = rows[0] && P(rows[0].id); $('#rwin').innerHTML = w ? `🏆 Ganó ${w.symbol} ${esc(w.name)}` : ''; }
   $('#rrows').innerHTML = html;
   const b1 = $('#btn-r1'), b2 = $('#btn-r2');
-  if (r.champ && r.next) { b1.textContent = '➜ Seguir: ' + r.nextName; b1.style.display = ''; b1.onclick = () => { unlock(); api('/api/next'); }; b2.style.display = 'none'; }
+  if (!isOwner()) { b1.style.display = 'none'; b2.style.display = 'none'; $('#rwin').innerHTML += `<div class="owait">Esperando a ${esc(ownerName())}…</div>`; return; }
+  b2.textContent = r.champ && r.next ? '⏹ Terminar campeonato' : 'Volver al menú';
+  if (r.champ && r.next) { b1.textContent = '➜ Seguir: ' + r.nextName; b1.style.display = ''; b1.onclick = () => { unlock(); api('/api/next'); }; b2.style.display = ''; }
   else if (r.champ) { b1.style.display = 'none'; b2.style.display = ''; }
   else { b1.textContent = '🔁 Otra vez'; b1.style.display = ''; b1.onclick = () => { unlock(); api('/api/start', { mode: r.game }); }; b2.style.display = ''; }
 }
@@ -424,6 +439,7 @@ function route() {
   if (sc !== 'duels') leaveDuel();
   if (sc !== 'papa' && prev === 'papa') clearPapa();
   if (sc !== 'botones' && sc !== 'duels') $('#count').classList.remove('on');
+  $('#btn-end').classList.toggle('on', isOwner() && (sc === 'duels' || sc === 'papa' || (sc === 'botones' && S.phase !== 'ended')));
   if (sc === 'menu') { renderMenu(); show('s-menu'); }
   else if (sc === 'botones') {
     if (S.phase === 'countdown' || S.phase === 'playing') { if (prev !== 'b:countdown' && prev !== 'b:playing') setupPlay(); show('s-play'); }
@@ -473,7 +489,7 @@ function onDuel(d) {
     if (d.t === 'glo') {
       const mine = dv.side === 'a' ? d.a : d.b, opp = dv.side === 'a' ? d.b : d.a;
       const bm = $('#balM'), br = $('#balR');
-      bm.style.setProperty('--k', (0.5 + mine * 0.8).toFixed(3)); br.style.setProperty('--k', (0.5 + opp * 0.8).toFixed(3));
+      bm.style.setProperty('--k', (0.45 + mine * 0.75).toFixed(3)); br.style.setProperty('--k', (0.45 + opp * 0.75).toFixed(3));
       const myTurn = d.turn === pid; dv.turnMe = myTurn;
       bm.classList.toggle('on', myTurn); br.classList.toggle('on', !myTurn);
       bm.classList.toggle('hot', myTurn && mine > .8); br.classList.toggle('hot', !myTurn && opp > .8);
@@ -490,6 +506,7 @@ function onDuel(d) {
     else if (d.t === 'pop') {
       const loserIsMe = d.loser === pid; const el = loserIsMe ? $('#balM') : $('#balR');
       el.textContent = '💥'; el.classList.add('dead'); sfx.boom(); vib(loserIsMe ? [200, 60, 200] : 40);
+      if (!loserIsMe) { $('#gqt').textContent = `💥 ¡Explotó el globo de ${dv.opp.symbol} ${dv.opp.name}!`; $('#gopts').innerHTML = ''; }
     }
   }
 }
@@ -728,7 +745,8 @@ document.querySelectorAll('.gbtn').forEach(b => b.addEventListener('click', asyn
 }));
 $('#btn-again').onclick = () => { unlock(); api('/api/start', { mode: 'botones' }); };
 $('#btn-menu1').onclick = () => api('/api/menu');
-$('#btn-r2').onclick = () => api('/api/menu');
+$('#btn-r2').onclick = () => { const r = S.results; if (r && r.champ && r.next && !confirm('¿Terminar el campeonato y volver al menú?')) return; api('/api/end'); };
+$('#btn-end').onclick = () => { if (confirm('¿Terminar el juego y volver al menú? (para todos)')) api('/api/end'); };
 $('#btn-ready').onclick = () => { unlock(); const m = myMatch(); if (m) api('/api/ready', { mid: m.id }); };
 const leave = async () => { await api('/api/leave'); if (es) es.close(); pid = ''; store.set('tlt_pid', ''); S.players = []; lastKey = ''; show('s-join'); };
 $('#btn-leave').onclick = leave;

@@ -18,7 +18,7 @@ const CFG = {
   spawnStartMs: 950, spawnEndMs: 330,
   symbolScaleEnd: 0.62, bombScaleEnd: 1.6, maxPerPhoneEnd: 3,
   noNegativeScore: true,
-  maxPlayers: 6,
+  maxPlayers: 10,
   countdownFrom: 3,
   // Duelo del vaquero
   vqTarget: 3,          // puntos para ganar
@@ -28,8 +28,8 @@ const CFG = {
   tugMs: 25000,         // tiempo máximo
   tugStep: 0.02,        // cuánto mueve cada toque (1 = pantalla entera)
   // Globo con preguntas
-  gloFullSec: 14,       // segundos que tarda en explotar un globo que se infla sin parar
-  gloAccel: 25,         // se acelera con el tiempo (más chico = más rápido)
+  gloFullSec: 40,       // segundos que tarda en explotar un globo que se infla sin parar
+  gloAccel: 60,         // se acelera con el tiempo (más chico = más rápido)
   gloWrongPenalty: 0.05, // lo que se infla de golpe al responder mal
   // Papa caliente (todos contra todos)
   papaSeconds: Number(process.env.PAPA_SECONDS) || 75,    // duración de la partida
@@ -46,7 +46,9 @@ const GAME_NAMES = { botones: 'Tocá lo tuyo', vaquero: 'Duelo del vaquero', tir
 const SKINS = [
   { color: '#FFC800', symbol: '👑' }, { color: '#FF4D4D', symbol: '⭐' },
   { color: '#3D8BFF', symbol: '🌙' }, { color: '#2FCB6B', symbol: '☀️' },
-  { color: '#B26BFF', symbol: '💎' }, { color: '#FF8A1F', symbol: '🔥' }
+  { color: '#B26BFF', symbol: '💎' }, { color: '#FF8A1F', symbol: '🔥' },
+  { color: '#FF6FB5', symbol: '🌸' }, { color: '#22D3EE', symbol: '💧' },
+  { color: '#C6F432', symbol: '🍀' }, { color: '#E8E8E8', symbol: '⚡' }
 ];
 
 // ---- Estado ----
@@ -61,6 +63,8 @@ const pub = p => ({ id: p.id, name: p.name, color: p.skin.color, symbol: p.skin.
 const rnd = (a, b) => a + Math.random() * (b - a);
 const lerp = (a, b, t) => a + (b - a) * t;
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// Dueño de la partida: el primero que entró (si su celu se desconecta, pasa al siguiente conectado).
+const ownerId = () => { const list = [...players.values()]; const o = list.find(p => p.clients.size) || list[0]; return o ? o.id : null; };
 const online = () => [...players.values()].filter(p => p.clients.size);
 
 function tourPub() {
@@ -74,7 +78,7 @@ function tourPub() {
 const snapshot = () => ({
   scene: S.scene, phase: game.phase, left: game.left, total: CFG.gameSeconds, max: CFG.maxPlayers,
   papa: { phase: pg.phase, left: pg.left, total: CFG.papaSeconds, burns: Object.fromEntries(pg.burns) },
-  mode: S.mode, key: S.key, players: [...players.values()].map(pub), tour: tourPub(), results: S.results
+  owner: ownerId(), mode: S.mode, key: S.key, players: [...players.values()].map(pub), tour: tourPub(), results: S.results
 });
 
 function sse(res, type, data) { res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`); }
@@ -689,6 +693,9 @@ function handleApi(req, res, route) {
     const p = players.get(pid);
     if (!p) return json(res, 404, { error: 'No estás en la sala' });
 
+    const ownerOnly = ['/api/start', '/api/next', '/api/menu', '/api/end'];
+    if (ownerOnly.includes(route) && pid !== ownerId()) return json(res, 200, { ok: false, error: 'Eso lo maneja el dueño de la partida.' });
+    if (route === '/api/end') { goMenu(); return json(res, 200, { ok: true }); } // terminar torneo/juego en cualquier momento
     if (route === '/api/start') {
       const mode = String(body.mode || '');
       const inMenu = S.scene === 'menu' || S.scene === 'results' || (S.scene === 'botones' && game.phase === 'ended');
