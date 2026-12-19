@@ -9,6 +9,16 @@ Juego para jugar en familia con los celulares apoyados en el centro de la mesa. 
 - Si la bomba aparece en **tu celu**, la **arrastrás fuera de la pantalla** para desactivarla.
 - A los 60 segundos todos los celus muestran el ranking. Hay botón de revancha.
 
+## Torneo de duelos (nuevo)
+Desde el menú se elige un juego suelto o el **Campeonato** (los 4 juegos seguidos, puntos 4/3/2/1/0 por puesto):
+- **Botones** (todos contra todos): el juego de arriba.
+- **Duelo del vaquero** (1 vs 1): salen colores de distracción; tocá solo en **VERDE**. Tocar mal te traba 1,5 s. Gana quien llega a 3.
+- **Tira y afloja** (1 vs 1): tocá con un dedo para empujar la barra hacia el rival.
+- **Globo con preguntas** (1 vs 1): se infla el globo de quien tiene el turno; respondé bien para pasárselo al rival. Si respondés mal, sigue inflándose. El que explota pierde.
+
+Los duelos se sortean al azar, todos a la vez, y se evita repetir rival entre juego y juego. Con cantidad impar hay un descanso; con 3 ganadores se juega un triangular. Las preguntas están en `preguntas.js` (se pueden agregar: `[pregunta, correcta, falsa1, falsa2]`).
+En Render hay que subir también `preguntas.js` (está en la raíz, junto a `server.js`).
+
 ## Cómo ponerlo a andar (una sola vez por noche)
 1. En una compu de la casa (Windows, Mac o Linux) instalá **Node.js** (nodejs.org, versión LTS). No hace falta instalar nada más.
 2. Descomprimí esta carpeta y, dentro de ella, abrí una terminal y ejecutá:  `node server.js`

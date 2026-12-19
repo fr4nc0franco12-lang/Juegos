@@ -12,7 +12,7 @@ html,body{margin:0;height:100%;background:#0b0f17;color:#fff;font-family:system-
 #app.flip{transform:rotate(180deg)}
 .screen{display:none;flex:1;flex-direction:column;min-height:0}
 .screen.on{display:flex}
-.pad{padding:22px 20px;gap:14px}
+.pad{padding:20px 18px;gap:12px}
 h1{margin:0;font-size:34px;letter-spacing:-.5px}
 h2{margin:0;font-size:22px}
 p{margin:0;color:#aab3c5;line-height:1.4}
@@ -21,24 +21,25 @@ input:focus{border-color:#5b8cff}
 button{font:inherit;font-weight:700;font-size:20px;padding:16px 18px;border-radius:16px;border:0;background:#5b8cff;color:#fff;touch-action:manipulation}
 button:active{transform:scale(.97)}
 button.ghost{background:#1b2233;color:#cdd5e6;font-size:16px;padding:10px 14px;font-weight:600}
-button:disabled{opacity:.4}
+button:disabled{opacity:.45}
 .row{display:flex;gap:10px;align-items:center}
 .grow{flex:1}
-.err{color:#ff7b7b;min-height:20px}
-/* lobby */
-#plist{display:flex;flex-direction:column;gap:8px;overflow:auto;touch-action:pan-y}
-.chip{display:flex;align-items:center;gap:12px;background:#141a27;border-radius:16px;padding:10px 14px;border-left:8px solid var(--c)}
-.chip .s{font-size:30px}
-.chip .n{font-size:20px;font-weight:700}
-.chip .off{opacity:.45}
-.rules{background:#101624;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:15px;color:#c3cbdc}
+.err{color:#ff7b7b;min-height:20px;text-align:center}
+.scroll{overflow:auto;touch-action:pan-y;min-height:0}
+/* menú */
+#plist{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;background:#141a27;border-radius:14px;padding:6px 12px;border-left:6px solid var(--c)}
+.chip .s{font-size:24px}.chip .n{font-size:16px;font-weight:700}.chip .off{opacity:.45}
+.gbtn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;width:100%;background:#141a27;border:2px solid #232c42;padding:12px 16px}
+.gbtn b{font-size:20px}.gbtn small{font-size:14px;font-weight:500;color:#9aa6bf}
+.gbtn.champ{background:linear-gradient(135deg,#6a3df0,#e0489b);border-color:transparent}
+.gbtn.champ small{color:#f1dcff}
+.rules{background:#101624;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;font-size:14px;color:#c3cbdc}
 .rules b{color:#fff}
-/* juego */
+/* botones */
 #bar{display:flex;align-items:center;gap:12px;padding:8px 14px;background:var(--me,#444);color:#111;font-weight:800}
-#bsym{font-size:34px;line-height:1}
-#bname{font-size:20px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#bscore{font-size:36px;min-width:48px;text-align:right}
-#bscore.bump{animation:bump .35s}
+#bsym{font-size:34px;line-height:1}#bname{font-size:20px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bscore{font-size:36px;min-width:48px;text-align:right}#bscore.bump{animation:bump .35s}
 #btime{font-size:22px;opacity:.7;min-width:34px;text-align:right}
 @keyframes bump{40%{transform:scale(1.5)}}
 #tbar{height:6px;background:#1b2233}
@@ -64,16 +65,57 @@ button:disabled{opacity:.4}
 .item.away{transition:transform .35s ease-in,opacity .35s;opacity:0;pointer-events:none}
 .float{position:absolute;font-size:44px;font-weight:900;pointer-events:none;animation:up .8s forwards;text-shadow:0 2px 10px #000}
 @keyframes up{to{transform:translateY(-90px);opacity:0}}
-#count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0b0f17e8;font-size:42vmin;font-weight:900;z-index:5}
+#count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0b0f17e8;font-size:42vmin;font-weight:900;z-index:5;text-align:center}
 #count.on{display:flex}
 /* resultados */
-.rank{display:flex;align-items:center;gap:12px;background:#141a27;border-radius:16px;padding:12px 14px;border-left:8px solid var(--c)}
-.rank .pos{font-size:26px;width:40px}
-.rank .s{font-size:30px}
-.rank .n{font-size:20px;font-weight:700;flex:1}
-.rank .pt{font-size:30px;font-weight:900}
+.rank{display:flex;align-items:center;gap:10px;background:#141a27;border-radius:14px;padding:10px 12px;border-left:8px solid var(--c)}
+.rank .pos{font-size:24px;width:38px}.rank .s{font-size:28px}.rank .n{font-size:19px;font-weight:700;flex:1;min-width:0}
+.rank .n small{display:block;font-size:13px;font-weight:500;color:#9aa6bf}
+.rank .pt{font-size:22px;font-weight:900;min-width:44px;text-align:right}.rank .pt.plus{color:#7dffa8}
 .rank.win{background:#2a2410}
-#winner{font-size:28px;font-weight:800;text-align:center}
+#winner,#rwin{font-size:26px;font-weight:800;text-align:center}
+/* duelos */
+#dh{display:flex;align-items:stretch;color:#111;font-weight:800}
+.dp{flex:1;display:flex;align-items:center;gap:8px;padding:8px 12px;min-width:0}
+.dp .s{font-size:28px}.dp .n{font-size:17px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dp .sc{font-size:30px}
+.dp.r{flex-direction:row-reverse;text-align:right}
+.dv{align-self:center;background:#0b0f17;color:#fff;padding:2px 6px;font-size:12px}
+#s-duel>div:not(#dh){flex:1;min-height:0}
+#vq{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0b0f17;text-align:center;padding:20px}
+#vqt{font-size:min(22vw,18vh);font-weight:900;line-height:1;color:#fff}
+#vqs{font-size:20px;color:#cdd5e6;min-height:26px}
+#tug{position:relative;overflow:hidden}
+#tugR{position:absolute;inset:0;background:var(--rc)}
+#tugM{position:absolute;left:0;right:0;bottom:0;height:50%;background:var(--mc);transition:height .1s linear;box-shadow:0 -6px 0 #0b0f17}
+#tugT{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:min(16vw,12vh);font-weight:900;color:#111;text-align:center;pointer-events:none;line-height:1.05}
+#tugT.hit{animation:tt .08s}
+@keyframes tt{50%{transform:scale(1.1)}}
+#tugC{position:absolute;top:8px;right:12px;font-size:22px;font-weight:800;color:#111;opacity:.7;pointer-events:none}
+#glo{display:flex;flex-direction:column;align-items:center;padding:8px 14px 14px;gap:6px}
+.gb{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gb.rv{flex:0 0 22%}.gb.me{flex:1;min-height:0}
+.gl{font-size:15px;color:#aab3c5}
+.bal{--c:#888;--k:.5;position:relative;width:min(30vw,18vh);height:calc(min(30vw,18vh)*1.18);border-radius:50% 50% 47% 47%;background:radial-gradient(circle at 35% 30%,#fff7,transparent 40%),var(--c);display:flex;align-items:center;justify-content:center;font-size:min(13vw,8vh);transform:scale(var(--k));transition:transform .1s linear;box-shadow:inset -8px -10px 18px #0004}
+.bal::after{content:"";position:absolute;bottom:-9px;left:50%;margin-left:-8px;border:8px solid transparent;border-bottom:12px solid var(--c);border-top:0}
+.bal.me{width:min(48vw,28vh);height:calc(min(48vw,28vh)*1.18);font-size:min(20vw,12vh)}
+.bal.on{outline:5px solid #fff;outline-offset:6px}
+.bal.hot{animation:hot .12s infinite alternate}
+@keyframes hot{from{rotate:-2deg}to{rotate:2deg}}
+.bal.dead{animation:pop .5s forwards}
+#gq{flex:0 0 40%;display:flex;flex-direction:column;gap:8px;width:100%;justify-content:center}
+#gqt{font-size:21px;font-weight:700;text-align:center;line-height:1.2;color:#fff}
+.gopt{background:#1b2233;border:2px solid #2d3853;font-size:20px;padding:13px 10px;border-radius:14px;color:#fff;text-align:center;touch-action:manipulation}
+.gopt:active{background:#2d3853}
+#mres{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;background:#0b0f17dd;font-size:12vw;font-weight:900;text-align:center;z-index:4}
+#mres.on{display:flex}
+#mres small{font-size:5vw;color:#cdd5e6;font-weight:600}
+#s-duel{position:relative}
+.big{font-size:26px;font-weight:800;text-align:center}
+.rival{display:flex;align-items:center;justify-content:center;gap:14px;background:#141a27;border-radius:22px;padding:16px;border-left:10px solid var(--c);border-right:10px solid var(--c)}
+.rival .s{font-size:56px}.rival .n{font-size:30px;font-weight:900}
+.card{background:#141a27;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700}
+.card .vs{color:#7f8aa3;font-size:13px}.card .st{margin-left:auto;font-size:14px;color:#9aa6bf;font-weight:600;text-align:right}
+.card .w{outline:2px solid #ffd54a;border-radius:8px;padding:0 4px}
 </style>
 </head>
 <body>
@@ -81,20 +123,24 @@ button:disabled{opacity:.4}
 
   <section id="s-join" class="screen pad on" style="justify-content:center">
     <h1>🎯 Tocá lo tuyo</h1>
-    <p>Poné tu nombre y entrá. Todos los celus tienen que estar en el mismo WiFi.</p>
+    <p>Poné tu nombre y entrá. Todos los celus tienen que estar conectados a la misma sala.</p>
     <input id="name" maxlength="12" placeholder="Tu nombre" autocomplete="off">
     <button id="btn-join">Entrar</button>
     <div class="err" id="join-err"></div>
   </section>
 
-  <section id="s-lobby" class="screen pad">
-    <div class="row"><h2 class="grow">Sala de espera</h2>
-      <button class="ghost" id="btn-sound">🔊</button><button class="ghost" id="btn-flip">↻</button></div>
+  <section id="s-menu" class="screen pad">
+    <div class="row"><h2 class="grow">¿A qué jugamos?</h2><button class="ghost" id="btn-sound">🔊</button><button class="ghost" id="btn-flip">↻</button></div>
     <div id="plist"></div>
-    <div class="rules" id="rules"></div>
-    <div class="grow"></div>
-    <p id="lobby-hint" style="text-align:center"></p>
-    <button id="btn-start">¡Empezar!</button>
+    <div class="scroll" style="display:flex;flex-direction:column;gap:8px;flex:1">
+      <button class="gbtn champ" data-mode="campeonato"><b>🏆 Campeonato</b><small>Todos los juegos, uno tras otro, con puntos</small></button>
+      <button class="gbtn" data-mode="botones"><b>🎯 Tocá lo tuyo</b><small>Todos contra todos · 1 minuto · símbolos y bombas</small></button>
+      <button class="gbtn" data-mode="vaquero"><b>🤠 Duelo del vaquero</b><small>1 contra 1 · tocá solo con verde</small></button>
+      <button class="gbtn" data-mode="tira"><b>💪 Tira y afloja</b><small>1 contra 1 · tocá lo más rápido que puedas</small></button>
+      <button class="gbtn" data-mode="globo"><b>🎈 Globo con preguntas</b><small>1 contra 1 · respondé antes de que explote</small></button>
+      <div class="rules" id="rules"></div>
+    </div>
+    <div class="err" id="menu-err"></div>
     <button class="ghost" id="btn-leave">Salir</button>
   </section>
 
@@ -110,7 +156,35 @@ button:disabled{opacity:.4}
     <div id="ranks" style="display:flex;flex-direction:column;gap:8px"></div>
     <div class="grow"></div>
     <button id="btn-again">🔁 Revancha</button>
-    <button class="ghost" id="btn-leave2">Salir</button>
+    <button class="ghost" id="btn-menu1">Volver al menú</button>
+  </section>
+
+  <section id="s-ready" class="screen pad" style="justify-content:center">
+    <div class="big" id="rg"></div>
+    <p id="rrules" style="text-align:center"></p>
+    <p style="text-align:center;margin-top:8px">Sentate frente a…</p>
+    <div class="rival" id="rrival"></div>
+    <button id="btn-ready">¡Listo!</button>
+    <p id="rwait" style="text-align:center;min-height:22px"></p>
+  </section>
+
+  <section id="s-duel" class="screen"></section>
+
+  <section id="s-spec" class="screen pad">
+    <div class="row"><h2 class="grow" id="sg"></h2><button class="ghost" id="btn-flip3">↻</button></div>
+    <p id="slabel" style="font-weight:700;color:#cdd5e6"></p>
+    <div id="smsg" class="big"></div>
+    <div id="scards" class="scroll" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div id="stri" class="scroll" style="display:flex;flex-direction:column;gap:6px"></div>
+  </section>
+
+  <section id="s-results" class="screen pad">
+    <div class="row"><h2 class="grow" id="rt"></h2><button class="ghost" id="btn-flip4">↻</button></div>
+    <div id="rwin"></div>
+    <div id="rrows" class="scroll" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div class="grow"></div>
+    <button id="btn-r1"></button>
+    <button class="ghost" id="btn-r2">Volver al menú</button>
   </section>
 
 </div>
@@ -123,9 +197,10 @@ const $ = s => document.querySelector(s);
 const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 
 let pid = store.get('tlt_pid');
-let S = { phase: 'lobby', players: [], left: 0, total: 60 };
-let es = null, lastPhase = '', muted = store.get('tlt_mute') === '1';
-const live = new Map(); // id -> {el, timer}
+let S = { scene: 'menu', phase: 'idle', players: [], left: 0, total: 60, tour: null, results: null };
+let es = null, lastKey = '', muted = store.get('tlt_mute') === '1';
+const live = new Map(); // juego de botones: id -> {el,...}
+let dv = null;          // vista del duelo actual
 
 // ---------- API ----------
 const api = (route, body) => fetch(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ pid }, body)) }).then(r => r.json()).catch(() => ({}));
@@ -157,26 +232,38 @@ const sfx = {
   whoosh: () => tone(900, .25, 'sine', .08, 0, 200),
   beep: () => tone(660, .12, 'square', .1),
   go: () => { tone(880, .35, 'square', .12); tone(1320, .4, 'square', .1, .05); },
-  end: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .25, 'triangle', .18, i * .13))
+  end: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .25, 'triangle', .18, i * .13)),
+  win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .22, 'triangle', .2, i * .1)),
+  lose: () => { tone(330, .25, 'sawtooth', .12); tone(220, .4, 'sawtooth', .12, .2); },
+  bad: () => tone(200, .25, 'sawtooth', .15),
+  ok: () => { tone(660, .08, 'sine', .15); tone(990, .12, 'sine', .15, .07); },
+  tick: () => tone(1000, .04, 'square', .05)
 };
 
-// ---------- Pantallas ----------
+// ---------- Utilidades ----------
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
-const me = () => S.players.find(p => p.id === pid);
+const P = id => S.players.find(p => p.id === id);
+const me = () => P(pid);
 const skinIdx = () => Math.max(0, S.players.findIndex(p => p.id === pid));
-const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const myMatch = () => S.tour && S.tour.matches.find(m => m.a === pid || m.b === pid);
+const GN = { botones: '🎯 Tocá lo tuyo', vaquero: '🤠 Duelo del vaquero', tira: '💪 Tira y afloja', globo: '🎈 Globo con preguntas' };
+const RULES = {
+  vaquero: 'Van a pasar colores. Tocá la pantalla SOLO cuando se ponga VERDE. Si tocás con otro color, quedás bloqueado un ratito. El primero en llegar a 3 gana.',
+  tira: 'Tocá lo más rápido que puedas, en cualquier lado de la pantalla y con UN solo dedo, para empujar la marca hacia tu rival. Gana quien la lleve hasta el final.',
+  globo: 'Tu globo se infla mientras te toca. Respondé bien para frenarlo y pasarle el turno al rival. Si respondés mal, sigue inflándose. El globo que explota pierde.'
+};
+const flip = () => { const on = !$('#app').classList.contains('flip'); $('#app').classList.toggle('flip', on); store.set('tlt_flip', on ? '1' : ''); };
+const chip = p => `<div class="chip" style="--c:${p.color}"><span class="s">${p.symbol}</span><span class="n ${p.connected ? '' : 'off'}">${esc(p.name)}${p.id === pid ? ' (vos)' : ''}</span></div>`;
 
-function renderLobby() {
+// ---------- Pantallas: menú / botones ----------
+function renderMenu() {
+  $('#plist').innerHTML = S.players.map(chip).join('');
   const m = me();
-  $('#plist').innerHTML = S.players.map(p => `<div class="chip" style="--c:${p.color}"><span class="s">${p.symbol}</span><span class="n ${p.connected ? '' : 'off'}">${esc(p.name)}${p.id === pid ? ' (vos)' : ''}</span></div>`).join('');
   $('#rules').innerHTML =
-    `<div>👀 Cuando aparezca <b>tu símbolo ${m ? m.symbol : ''}</b> en <b>cualquier celu</b>, tocalo: <b>+1</b>. Dura 2 segundos.</div>` +
-    `<div>💣 Si ves una <b>bomba en el celu de otro</b>, tocala: le resta 1.</div>` +
-    `<div>🛡️ Si te sale una bomba en <b>tu celu</b>, <b>arrastrala fuera de la pantalla</b>.</div>`;
-  $('#lobby-hint').textContent = S.players.length < 2 ? 'Con 1 solo jugador podés probar, pero es más lindo de a 2 o más.' : 'Dejen los celus en el centro de la mesa y miren todos.';
-  $('#btn-start').disabled = S.players.length < 1;
+    `<div><b>🎯 Tocá lo tuyo:</b> cuando aparezca <b>tu símbolo ${m ? m.symbol : ''}</b> en <b>cualquier celu</b>, tocalo: +1.</div>` +
+    `<div>💣 Bomba en el celu de otro: tocala, le resta 1. Bomba en <b>tu celu</b>: arrastrala afuera de la pantalla.</div>`;
 }
-
 function renderEnd() {
   const sorted = [...S.players].sort((a, b) => b.score - a.score);
   const top = sorted.length ? sorted[0].score : 0;
@@ -184,7 +271,6 @@ function renderEnd() {
   $('#winner').innerHTML = (winners.length > 1 ? '🤝 Empate: ' : '🏆 Ganó ') + winners.map(w => esc(w.name)).join(' y ') + '!';
   $('#ranks').innerHTML = sorted.map((p, i) => `<div class="rank ${p.score === top ? 'win' : ''}" style="--c:${p.color}"><span class="pos">${['🥇', '🥈', '🥉'][i] || (i + 1)}</span><span class="s">${p.symbol}</span><span class="n">${esc(p.name)}${p.id === pid ? ' (vos)' : ''}</span><span class="pt">${p.score}</span></div>`).join('');
 }
-
 function setupPlay() {
   const m = me(); if (!m) return;
   $('#app').style.setProperty('--me', m.color);
@@ -193,20 +279,188 @@ function setupPlay() {
   clearField();
   const i = $('#tbar i'); i.style.transition = 'none'; i.style.width = (S.left / S.total * 100) + '%'; void i.offsetWidth; i.style.transition = '';
 }
-
 function clearField() { live.forEach(v => { clearTimeout(v.timer); v.el.remove(); }); live.clear(); }
 
+// ---------- Pantallas: duelos ----------
+function leaveDuel() { if (dv && dv.cleanup) dv.cleanup(); dv = null; $('#s-duel').innerHTML = ''; $('#count').classList.remove('on'); }
+
+function renderReady(m) {
+  const opp = P(m.a === pid ? m.b : m.a), mine = m.a === pid ? m.ra : m.rb;
+  const g = S.tour.game;
+  $('#rg').textContent = GN[g]; $('#rrules').textContent = RULES[g];
+  $('#rrival').style.setProperty('--c', opp ? opp.color : '#888');
+  $('#rrival').innerHTML = opp ? `<span class="s">${opp.symbol}</span><span class="n">${esc(opp.name)}</span>` : '';
+  const btn = $('#btn-ready'); btn.disabled = !!mine; btn.textContent = mine ? '✅ Listo' : '¡Listo!';
+  $('#rwait').textContent = mine ? `Esperando a ${opp ? opp.name : 'tu rival'}…` : 'Cuando los dos estén sentados y listos, empieza.';
+}
+
+function headerHtml(m, showScore) {
+  const a = P(pid), b = P(m.a === pid ? m.b : m.a);
+  const sm = m.a === pid ? m.sa : m.sb, sr = m.a === pid ? m.sb : m.sa;
+  return `<div id="dh"><div class="dp" style="background:${a.color}"><span class="s">${a.symbol}</span><span class="n">${esc(a.name)}</span>${showScore ? `<span class="sc" id="dsm">${sm}</span>` : ''}</div><div class="dv">VS</div><div class="dp r" style="background:${b.color}"><span class="s">${b.symbol}</span><span class="n">${esc(b.name)}</span>${showScore ? `<span class="sc" id="dsr">${sr}</span>` : ''}</div></div>`;
+}
+
+function initDuel(m) {
+  leaveDuel();
+  const g = S.tour.game, a = P(pid), opp = P(m.a === pid ? m.b : m.a), box = $('#s-duel');
+  dv = { mid: m.id, game: g, me: a, opp, cleanup: null, side: m.a === pid ? 'a' : 'b' };
+  if (g === 'vaquero') {
+    box.innerHTML = headerHtml(m, true) + '<div id="vq"><div id="vqt">…</div><div id="vqs"></div></div><div id="mres"></div>';
+    const vq = $('#vq');
+    vq.addEventListener('pointerdown', ev => { ev.preventDefault(); api('/api/duel', { mid: m.id, act: 'tap' }); });
+    dv.set = (bg, t, s) => { vq.style.background = bg; $('#vqt').textContent = t; $('#vqt').style.color = bg === '#1fe36b' ? '#06210f' : '#fff'; $('#vqs').textContent = s || ''; };
+    dv.set('#0b0f17', 'Atento…', 'Tocá solo cuando se ponga VERDE');
+  } else if (g === 'tira') {
+    box.innerHTML = headerHtml(m, false) + `<div id="tug" style="--rc:${opp.color};--mc:${a.color}"><div id="tugR"></div><div id="tugM"></div><div id="tugT">¡TOCÁ,<br>TOCÁ,<br>TOCÁ!</div><div id="tugC"></div></div><div id="mres"></div>`;
+    const tg = $('#tug'); dv.n = 0;
+    tg.addEventListener('pointerdown', ev => { ev.preventDefault(); dv.n++; const t = $('#tugT'); t.classList.remove('hit'); void t.offsetWidth; t.classList.add('hit'); });
+    const iv = setInterval(() => { if (dv && dv.n > 0) { const n = dv.n; dv.n = 0; api('/api/duel', { mid: m.id, act: 'pull', n }); } }, 90);
+    dv.cleanup = () => clearInterval(iv);
+  } else {
+    box.innerHTML = headerHtml(m, false) +
+      `<div id="glo"><div class="gb rv"><div class="bal" id="balR" style="--c:${opp.color}">${opp.symbol}</div></div>` +
+      `<div class="gb me"><div class="bal me" id="balM" style="--c:${a.color}">${a.symbol}</div></div>` +
+      `<div id="gq"><div id="gqt">…</div><div id="gopts"></div></div></div><div id="mres"></div>`;
+    dv.size = { me: 0, opp: 0 }; dv.turnMe = false;
+  }
+  show('s-duel');
+}
+
+function updateDuelScores(m) {
+  const a = $('#dsm'), b = $('#dsr'); if (!a || !b) return;
+  a.textContent = m.a === pid ? m.sa : m.sb; b.textContent = m.a === pid ? m.sb : m.sa;
+}
+
+function showMatchResult(m) {
+  const box = $('#mres'); if (!box) return;
+  const won = m.winner === pid;
+  box.innerHTML = won ? '🏆<br>¡Ganaste!<small>Pasás a la siguiente</small>' : '😵<br>Perdiste<small>Tu rival se lleva esta</small>';
+  box.classList.add('on');
+}
+
+function routeDuel() {
+  const t = S.tour; if (!t) { show('s-spec'); return; }
+  const m = myMatch();
+  if (!m) { leaveDuel(); renderSpec(); show('s-spec'); return; }
+  if (m.state === 'ready') { leaveDuel(); renderReady(m); show('s-ready'); return; }
+  if (!dv || dv.mid !== m.id) initDuel(m);
+  updateDuelScores(m);
+  if (m.state === 'done') showMatchResult(m); else { const r = $('#mres'); if (r) r.classList.remove('on'); }
+  show('s-duel');
+}
+
+function renderSpec() {
+  const t = S.tour; if (!t) return;
+  $('#sg').textContent = GN[t.game]; $('#slabel').textContent = t.label;
+  const msg = t.bye === pid ? '🎉 Pasás directo a la siguiente ronda' : (t.rest === pid ? '☕ Descansás este partido. ¡Mirá y alentá!' : '👀 Mirá los duelos');
+  $('#smsg').textContent = msg;
+  $('#scards').innerHTML = t.matches.map(m => {
+    const a = P(m.a), b = P(m.b); if (!a || !b) return '';
+    const st = m.state === 'ready' ? `acomodándose ${m.ra ? '✅' : '⏳'} ${m.rb ? '✅' : '⏳'}` : m.state === 'countdown' ? '¡Por empezar!' : m.state === 'playing' ? (t.game === 'vaquero' ? `${m.sa} - ${m.sb}` : '¡En juego!') : '🏁 Terminó';
+    return `<div class="card"><span class="${m.winner === a.id ? 'w' : ''}">${a.symbol} ${esc(a.name)}</span><span class="vs">vs</span><span class="${m.winner === b.id ? 'w' : ''}">${b.symbol} ${esc(b.name)}</span><span class="st">${st}</span></div>`;
+  }).join('') + (t.bye && P(t.bye) ? `<div class="card">${P(t.bye).symbol} ${esc(P(t.bye).name)} <span class="st">pasa directo</span></div>` : '');
+  $('#stri').innerHTML = '';
+  if (t.tri) {
+    const ids = Object.keys(t.tri.wins).sort((x, y) => t.tri.wins[y] - t.tri.wins[x] || t.tri.diff[y] - t.tri.diff[x]);
+    $('#stri').innerHTML = '<p style="margin-top:6px">Tabla del triangular</p>' + ids.map(id => { const p = P(id); return p ? `<div class="rank" style="--c:${p.color}"><span class="s">${p.symbol}</span><span class="n">${esc(p.name)}</span><span class="pt">${t.tri.wins[id]}</span></div>` : ''; }).join('');
+  }
+}
+
+function renderResults() {
+  const r = S.results; if (!r) return;
+  $('#rt').textContent = (r.champ ? '🏆 Campeonato · ' : '') + r.name;
+  const rows = r.rows.filter(x => P(x.id));
+  let html = rows.map(x => { const p = P(x.id); return `<div class="rank ${x.place === 1 ? 'win' : ''}" style="--c:${p.color}"><span class="pos">${['🥇', '🥈', '🥉'][x.place - 1] || x.place}</span><span class="s">${p.symbol}</span><span class="n">${esc(p.name)}${p.id === pid ? ' (vos)' : ''}${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</span>${r.champ ? `<span class="pt plus">+${x.pts}</span>` : ''}</div>`; }).join('');
+  if (r.champ) {
+    const tot = [...S.players].sort((a, b) => b.pts - a.pts);
+    html += '<p style="margin-top:8px;font-weight:700">Tabla del campeonato</p>' + tot.map((p, i) => `<div class="rank" style="--c:${p.color}"><span class="pos">${i + 1}</span><span class="s">${p.symbol}</span><span class="n">${esc(p.name)}${p.id === pid ? ' (vos)' : ''}</span><span class="pt">${p.pts}</span></div>`).join('');
+    if (!r.next) { const top = tot[0].pts, ws = tot.filter(p => p.pts === top); $('#rwin').innerHTML = (ws.length > 1 ? '🤝 Empate: ' : '🏆 Campeón: ') + ws.map(w => `${w.symbol} ${esc(w.name)}`).join(' y ') + '!'; }
+    else $('#rwin').textContent = 'Siguiente: ' + r.nextName;
+  } else { const w = rows[0] && P(rows[0].id); $('#rwin').innerHTML = w ? `🏆 Ganó ${w.symbol} ${esc(w.name)}` : ''; }
+  $('#rrows').innerHTML = html;
+  const b1 = $('#btn-r1'), b2 = $('#btn-r2');
+  if (r.champ && r.next) { b1.textContent = '➜ Seguir: ' + r.nextName; b1.style.display = ''; b1.onclick = () => { unlock(); api('/api/next'); }; b2.style.display = 'none'; }
+  else if (r.champ) { b1.style.display = 'none'; b2.style.display = ''; }
+  else { b1.textContent = '🔁 Otra vez'; b1.style.display = ''; b1.onclick = () => { unlock(); api('/api/start', { mode: r.game }); }; b2.style.display = ''; }
+}
+
+// ---------- Ruteo ----------
 function route() {
   const m = me();
-  if (!m) { show('s-join'); $('#count').classList.remove('on'); return; }
-  if (S.phase !== lastPhase) {
-    if (S.phase === 'countdown' || S.phase === 'playing') setupPlay();
-    if (S.phase === 'ended') { sfx.end(); vib([80, 60, 80]); }
-    lastPhase = S.phase;
+  if (!m) { leaveDuel(); show('s-join'); return; }
+  const sc = S.scene, prev = lastKey;
+  let key = sc;
+  if (sc === 'botones') key = 'b:' + S.phase;
+  lastKey = key;
+  if (sc !== 'duels') leaveDuel();
+  if (sc !== 'botones' && sc !== 'duels') $('#count').classList.remove('on');
+  if (sc === 'menu') { renderMenu(); show('s-menu'); }
+  else if (sc === 'botones') {
+    if (S.phase === 'countdown' || S.phase === 'playing') { if (prev !== 'b:countdown' && prev !== 'b:playing') setupPlay(); show('s-play'); }
+    else if (S.phase === 'ended') { if (prev !== key) { sfx.end(); vib([80, 60, 80]); } renderEnd(); show('s-end'); }
   }
-  if (S.phase === 'lobby') { renderLobby(); show('s-lobby'); $('#count').classList.remove('on'); }
-  else if (S.phase === 'countdown' || S.phase === 'playing') { show('s-play'); }
-  else if (S.phase === 'ended') { renderEnd(); show('s-end'); $('#count').classList.remove('on'); }
+  else if (sc === 'duels') routeDuel();
+  else if (sc === 'results') { if (prev !== 'results') { sfx.end(); } renderResults(); show('s-results'); }
+}
+
+// ---------- Eventos de duelos ----------
+function onDuel(d) {
+  if (!dv || d.mid !== dv.mid) return;
+  const c = $('#count');
+  if (d.t === 'count') {
+    c.textContent = d.n === 0 ? '¡YA!' : d.n; c.classList.add('on');
+    if (d.n === 0) { sfx.go(); setTimeout(() => c.classList.remove('on'), 500); } else sfx.beep();
+    return;
+  }
+  if (d.t === 'end') {
+    const won = d.winner === pid; won ? (sfx.win(), vib([60, 40, 60])) : sfx.lose();
+    return;
+  }
+  const g = dv.game;
+  if (g === 'vaquero') {
+    if (d.t === 'wait') dv.set('#0b0f17', 'Atento…', 'Tocá solo cuando se ponga VERDE');
+    else if (d.t === 'on') { dv.set(d.color, '', ''); sfx.tick(); }
+    else if (d.t === 'off') dv.set('#0b0f17', '…', '');
+    else if (d.t === 'go') { dv.set('#1fe36b', '¡YA!', ''); sfx.go(); vib(30); }
+    else if (d.t === 'false') {
+      if (d.pid === pid) { dv.set('#3a0d0d', '❌', 'Te adelantaste. Bloqueado un ratito'); sfx.bad(); vib(150); }
+      else $('#vqs').textContent = 'Tu rival se adelantó 😅';
+    }
+    else if (d.t === 'point') {
+      const mine = d.pid === pid;
+      dv.set(mine ? '#0e3a22' : '#3a0d0d', mine ? '¡Punto tuyo!' : '¡Punto del rival!', d.ms + ' ms');
+      mine ? sfx.ok() : sfx.bad();
+      const m = myMatch(); if (m) { m.sa = d.sa; m.sb = d.sb; updateDuelScores(m); }
+    }
+    else if (d.t === 'nobody') dv.set('#0b0f17', 'Nadie tocó…', 'Se repite');
+  } else if (g === 'tira') {
+    if (d.t === 'tug') {
+      const mp = dv.side === 'a' ? d.pos : -d.pos;
+      $('#tugM').style.height = (50 + mp * 50) + '%'; $('#tugC').textContent = d.left;
+    } else if (d.t === 'sudden') $('#tugT').innerHTML = '¡DESEMPATE!<br>+5 s';
+  } else if (g === 'globo') {
+    if (d.t === 'glo') {
+      const mine = dv.side === 'a' ? d.a : d.b, opp = dv.side === 'a' ? d.b : d.a;
+      const bm = $('#balM'), br = $('#balR');
+      bm.style.setProperty('--k', (0.5 + mine * 0.8).toFixed(3)); br.style.setProperty('--k', (0.5 + opp * 0.8).toFixed(3));
+      const myTurn = d.turn === pid; dv.turnMe = myTurn;
+      bm.classList.toggle('on', myTurn); br.classList.toggle('on', !myTurn);
+      bm.classList.toggle('hot', myTurn && mine > .8); br.classList.toggle('hot', !myTurn && opp > .8);
+      if (!myTurn && !dv.waiting) { dv.waiting = true; $('#gqt').textContent = `Turno de ${dv.opp.symbol} ${dv.opp.name}…`; $('#gopts').innerHTML = ''; }
+    } else if (d.t === 'q') {
+      if (d.to === pid) {
+        dv.waiting = false; $('#gqt').textContent = d.text;
+        $('#gopts').innerHTML = d.opts.map((o, i) => `<button class="gopt" data-i="${i}">${esc(o)}</button>`).join('');
+        $('#gopts').style.cssText = 'display:flex;flex-direction:column;gap:8px';
+        $('#gopts').querySelectorAll('.gopt').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); $('#gopts').querySelectorAll('.gopt').forEach(x => x.disabled = true); api('/api/duel', { mid: dv.mid, act: 'ans', opt: Number(b.dataset.i) }); }));
+      }
+    } else if (d.t === 'ok') { if (d.pid === pid) { sfx.ok(); dv.waiting = false; } }
+    else if (d.t === 'bad') { if (d.pid === pid) { sfx.bad(); vib(120); } }
+    else if (d.t === 'pop') {
+      const loserIsMe = d.loser === pid; const el = loserIsMe ? $('#balM') : $('#balR');
+      el.textContent = '💥'; el.classList.add('dead'); sfx.boom(); vib(loserIsMe ? [200, 60, 200] : 40);
+    }
+  }
 }
 
 // ---------- Conexión ----------
@@ -214,10 +468,7 @@ function connect() {
   if (es) es.close();
   es = new EventSource('/events?pid=' + encodeURIComponent(pid));
   es.addEventListener('state', e => { S = JSON.parse(e.data); route(); });
-  es.addEventListener('tick', e => {
-    const d = JSON.parse(e.data); S.left = d.left;
-    $('#btime').textContent = d.left; $('#tbar i').style.width = (d.left / S.total * 100) + '%';
-  });
+  es.addEventListener('tick', e => { const d = JSON.parse(e.data); S.left = d.left; $('#btime').textContent = d.left; $('#tbar i').style.width = (d.left / S.total * 100) + '%'; });
   es.addEventListener('count', e => {
     const n = JSON.parse(e.data).n, c = $('#count');
     c.textContent = n === 0 ? '¡YA!' : n; c.classList.add('on');
@@ -230,6 +481,7 @@ function connect() {
   });
   es.addEventListener('spawn', e => { const d = JSON.parse(e.data); if (d.phoneId === pid) addItem(d); });
   es.addEventListener('gone', e => onGone(JSON.parse(e.data)));
+  es.addEventListener('duel', e => onDuel(JSON.parse(e.data)));
   es.onerror = () => { if (es.readyState === 2) { pid = ''; store.set('tlt_pid', ''); S.players = []; route(); } };
 }
 
@@ -343,22 +595,29 @@ function onGone(g) {
   else { el.classList.add('pop'); setTimeout(() => el.remove(), 300); }
 }
 
+
+
 // ---------- Botones ----------
 $('#btn-join').onclick = join;
 $('#name').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
-$('#btn-start').onclick = () => { unlock(); api('/api/start'); };
-$('#btn-again').onclick = () => { unlock(); api('/api/start'); };
-const leave = async () => { await api('/api/leave'); if (es) es.close(); pid = ''; store.set('tlt_pid', ''); S.players = []; lastPhase = ''; show('s-join'); };
-$('#btn-leave').onclick = leave; $('#btn-leave2').onclick = leave;
-const flip = () => { const on = !$('#app').classList.contains('flip'); $('#app').classList.toggle('flip', on); store.set('tlt_flip', on ? '1' : ''); };
-$('#btn-flip').onclick = flip; $('#btn-flip2').onclick = flip;
+document.querySelectorAll('.gbtn').forEach(b => b.addEventListener('click', async () => {
+  unlock(); $('#menu-err').textContent = '';
+  const r = await api('/api/start', { mode: b.dataset.mode });
+  if (r && r.ok === false && r.error) $('#menu-err').textContent = r.error;
+}));
+$('#btn-again').onclick = () => { unlock(); api('/api/start', { mode: 'botones' }); };
+$('#btn-menu1').onclick = () => api('/api/menu');
+$('#btn-r2').onclick = () => api('/api/menu');
+$('#btn-ready').onclick = () => { unlock(); const m = myMatch(); if (m) api('/api/ready', { mid: m.id }); };
+const leave = async () => { await api('/api/leave'); if (es) es.close(); pid = ''; store.set('tlt_pid', ''); S.players = []; lastKey = ''; show('s-join'); };
+$('#btn-leave').onclick = leave;
+['#btn-flip', '#btn-flip2', '#btn-flip3', '#btn-flip4'].forEach(s => { $(s).onclick = flip; });
 if (store.get('tlt_flip')) $('#app').classList.add('flip');
 const paintSound = () => { $('#btn-sound').textContent = muted ? '🔇' : '🔊'; };
 $('#btn-sound').onclick = () => { muted = !muted; store.set('tlt_mute', muted ? '1' : ''); paintSound(); unlock(); sfx.pop(); };
 paintSound();
 
 $('#name').value = store.get('tlt_name');
-// Si ya estaba en la sala (por ejemplo se recargó la página), vuelve a entrar con un toque
 if (pid && $('#name').value) { $('#btn-join').textContent = 'Volver a entrar'; }
 document.addEventListener('contextmenu', e => e.preventDefault());
 })();

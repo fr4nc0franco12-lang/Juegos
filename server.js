@@ -1,47 +1,72 @@
 'use strict';
-// Tocá lo tuyo - servidor del juego. Node puro, sin dependencias: `node server.js`
+// Tocá lo tuyo - servidor de los juegos. Node puro, sin dependencias: `node server.js`
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const QUESTIONS = require('./preguntas.js');
 
 const PORT = Number(process.env.PORT) || 3000;
+const FAST = process.env.FAST === '1'; // solo para pruebas automáticas
 
-// ---- Ajustes del juego (tocá acá para cambiar la dificultad) ----
+// ---- Ajustes (tocá acá para cambiar la dificultad) ----
 const CFG = {
-  gameSeconds: Number(process.env.GAME_SECONDS) || 60, // duración de la partida
-  symbolMs: 2000,       // cuánto dura un símbolo en pantalla
-  bombMs: 2600,         // cuánto dura una bomba
-  bombChance: 0.25,     // probabilidad de que lo que aparece sea una bomba
-  spawnStartMs: 950,    // tiempo entre apariciones al principio...
-  spawnEndMs: 330,      // ...y al final (se va acelerando)
-  bombChanceEnd: 0.42,  // probabilidad de bomba al final (arranca en bombChance)
-  symbolScaleEnd: 0.62, // tamaño del símbolo al final (1 = tamaño inicial)
-  bombScaleEnd: 1.6,    // tamaño de la bomba al final
-  maxPerPhoneEnd: 3,    // cuántas cosas pueden estar a la vez en un mismo celu al final
+  // Juego de botones (todos contra todos)
+  gameSeconds: Number(process.env.GAME_SECONDS) || 60,
+  symbolMs: 2000, bombMs: 2600, bombChance: 0.25, bombChanceEnd: 0.42,
+  spawnStartMs: 950, spawnEndMs: 330,
+  symbolScaleEnd: 0.62, bombScaleEnd: 1.6, maxPerPhoneEnd: 3,
+  noNegativeScore: true,
   maxPlayers: 6,
   countdownFrom: 3,
-  noNegativeScore: true // la bomba no te deja por debajo de 0
+  // Duelo del vaquero
+  vqTarget: 3,          // puntos para ganar
+  vqLockMs: 1500,       // bloqueo si tocás con un color que no es verde
+  vqGoTimeoutMs: 3500,  // si nadie toca el verde, se repite
+  // Tira y afloja
+  tugMs: 25000,         // tiempo máximo
+  tugStep: 0.02,        // cuánto mueve cada toque (1 = pantalla entera)
+  // Globo con preguntas
+  gloFullSec: 14,       // segundos que tarda en explotar un globo que se infla sin parar
+  gloAccel: 25,         // se acelera con el tiempo (más chico = más rápido)
+  gloWrongPenalty: 0.05 // lo que se infla de golpe al responder mal
 };
+const POINTS = [4, 3, 2, 1, 0, 0]; // puntos del campeonato por puesto
+const CHAMP_ORDER = ['botones', 'vaquero', 'tira', 'globo'];
+const GAME_NAMES = { botones: 'Tocá lo tuyo', vaquero: 'Duelo del vaquero', tira: 'Tira y afloja', globo: 'Globo con preguntas' };
 
 const SKINS = [
-  { color: '#FFC800', symbol: '👑' }, // amarillo
-  { color: '#FF4D4D', symbol: '⭐' }, // rojo
-  { color: '#3D8BFF', symbol: '🌙' }, // azul
-  { color: '#2FCB6B', symbol: '☀️' }, // verde
-  { color: '#B26BFF', symbol: '💎' }, // violeta
-  { color: '#FF8A1F', symbol: '🔥' }  // naranja
+  { color: '#FFC800', symbol: '👑' }, { color: '#FF4D4D', symbol: '⭐' },
+  { color: '#3D8BFF', symbol: '🌙' }, { color: '#2FCB6B', symbol: '☀️' },
+  { color: '#B26BFF', symbol: '💎' }, { color: '#FF8A1F', symbol: '🔥' }
 ];
 
-// ---- Estado (una sola sala, para la familia) ----
+// ---- Estado ----
 const players = new Map();      // id -> {id,name,skin,score,clients:Set,lastSeen}
-const items = new Map();        // id -> item
-const itemByPhone = new Map();  // phoneId -> Set de items
-const game = { phase: 'lobby', left: 0, endsAt: 0, bag: [], lastPhone: null, nextItem: 1, t: {} };
+const items = new Map();        // juego de botones
+const itemByPhone = new Map();
+const game = { phase: 'idle', left: 0, endsAt: 0, bag: [], lastPhone: null, nextItem: 1, t: {} };
+const S = { scene: 'menu', mode: 'single', key: null, qi: 0, total: new Map(), tour: null, results: null, history: new Set(), nextMatch: 1 };
 
-const pub = p => ({ id: p.id, name: p.name, color: p.skin.color, symbol: p.skin.symbol, score: p.score, connected: p.clients.size > 0 });
-const snapshot = () => ({ phase: game.phase, left: game.left, total: CFG.gameSeconds, max: CFG.maxPlayers, players: [...players.values()].map(pub) });
+const pub = p => ({ id: p.id, name: p.name, color: p.skin.color, symbol: p.skin.symbol, score: p.score, pts: S.total.get(p.id) || 0, connected: p.clients.size > 0 });
+const rnd = (a, b) => a + Math.random() * (b - a);
+const lerp = (a, b, t) => a + (b - a) * t;
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const online = () => [...players.values()].filter(p => p.clients.size);
+
+function tourPub() {
+  const t = S.tour; if (!t) return null;
+  return {
+    game: t.game, label: t.label, stage: t.stage, bye: t.bye || null, rest: t.rest || null,
+    matches: t.matches.map(m => ({ id: m.id, a: m.a, b: m.b, state: m.state, sa: m.sa, sb: m.sb, winner: m.winner, ra: m.ready.a, rb: m.ready.b })),
+    tri: t.tri ? { wins: t.tri.wins, diff: t.tri.diff, idx: t.tri.idx } : null
+  };
+}
+const snapshot = () => ({
+  scene: S.scene, phase: game.phase, left: game.left, total: CFG.gameSeconds, max: CFG.maxPlayers,
+  mode: S.mode, key: S.key, players: [...players.values()].map(pub), tour: tourPub(), results: S.results
+});
 
 function sse(res, type, data) { res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`); }
 function broadcast(type, data) {
@@ -50,19 +75,22 @@ function broadcast(type, data) {
 }
 const broadcastState = () => broadcast('state', snapshot());
 const scoresMsg = () => { const s = {}; for (const p of players.values()) s[p.id] = p.score; return { scores: s }; };
+const duelEvt = (m, t, extra) => broadcast('duel', Object.assign({ mid: m.id, t }, extra || {}));
 
-// ---- Partida ----
-function clearTimers() {
+// =====================================================================
+//  JUEGO DE BOTONES (todos contra todos)
+// =====================================================================
+function clearGameTimers() {
   for (const k of Object.keys(game.t)) { clearTimeout(game.t[k]); clearInterval(game.t[k]); }
   game.t = {};
   for (const it of items.values()) clearTimeout(it.timer);
   items.clear(); itemByPhone.clear();
 }
 
-function startCountdown() {
-  clearTimers();
+function startBotones() {
+  clearGameTimers();
   for (const p of players.values()) p.score = 0;
-  game.phase = 'countdown'; game.bag = []; game.lastPhone = null;
+  S.scene = 'botones'; game.phase = 'countdown'; game.bag = []; game.lastPhone = null;
   broadcastState();
   let n = CFG.countdownFrom;
   const step = () => {
@@ -82,45 +110,46 @@ function startPlaying() {
     game.left = Math.max(0, Math.round((game.endsAt - Date.now()) / 1000));
     broadcast('tick', { left: game.left });
   }, 1000);
-  game.t.end = setTimeout(finishGame, CFG.gameSeconds * 1000);
+  game.t.end = setTimeout(finishBotones, CFG.gameSeconds * 1000);
   game.t.spawn = setTimeout(spawnLoop, 700);
 }
 
-function finishGame() {
-  clearTimers();
+function finishBotones() {
+  clearGameTimers();
   game.phase = 'ended'; game.left = 0;
-  broadcastState();
+  if (S.mode === 'champ') {
+    const list = [...players.values()].filter(p => p.clients.size || p.score);
+    const groups = []; const sorted = list.sort((a, b) => b.score - a.score);
+    sorted.forEach(p => { const g = groups[groups.length - 1]; if (g && g.score === p.score) g.ids.push(p.id); else groups.push({ score: p.score, ids: [p.id] }); });
+    const detail = {}; sorted.forEach(p => { detail[p.id] = p.score + ' pts'; });
+    game.phase = 'idle';
+    showResults('botones', groups.map(g => g.ids), detail);
+  } else broadcastState();
 }
+
+const progress = () => Math.min(1, Math.max(0, 1 - (game.endsAt - Date.now()) / (CFG.gameSeconds * 1000)));
+const countOn = id => (itemByPhone.get(id) || { size: 0 }).size;
 
 function spawnLoop() {
   if (game.phase !== 'playing') return;
   spawn();
-  const base = lerp(CFG.spawnStartMs, CFG.spawnEndMs, progress());
-  game.t.spawn = setTimeout(spawnLoop, base * (0.7 + Math.random() * 0.6));
+  game.t.spawn = setTimeout(spawnLoop, lerp(CFG.spawnStartMs, CFG.spawnEndMs, progress()) * (0.7 + Math.random() * 0.6));
 }
-
-const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 function nextSymbolOwner() {
   for (let tries = 0; tries < 3; tries++) {
-    if (!game.bag.length) game.bag = shuffle([...players.values()].filter(p => p.clients.size).map(p => p.id));
+    if (!game.bag.length) game.bag = shuffle(online().map(p => p.id));
     while (game.bag.length) { const id = game.bag.pop(); const p = players.get(id); if (p && p.clients.size) return p; }
   }
   return null;
 }
 
-const lerp = (a, b, t) => a + (b - a) * t;
-const progress = () => Math.min(1, Math.max(0, 1 - (game.endsAt - Date.now()) / (CFG.gameSeconds * 1000)));
-const countOn = id => (itemByPhone.get(id) || { size: 0 }).size;
-
 function spawn() {
   const pr = progress();
-  // al avanzar la partida pueden convivir más cosas en un mismo celu: 1 -> maxPerPhoneEnd
-  const maxPer = Math.min(CFG.maxPerPhoneEnd, 1 + Math.floor(pr * CFG.maxPerPhoneEnd * 1.0));
-  let free = [...players.values()].filter(p => p.clients.size && countOn(p.id) < maxPer);
+  const maxPer = Math.min(CFG.maxPerPhoneEnd, 1 + Math.floor(pr * CFG.maxPerPhoneEnd));
+  let free = online().filter(p => countOn(p.id) < maxPer);
   if (free.length > 1) free = free.filter(p => p.id !== game.lastPhone);
   if (!free.length) return;
-  // prefiere los celus con menos cosas encima
   const least = Math.min(...free.map(p => countOn(p.id)));
   free = free.filter(p => countOn(p.id) === least || Math.random() < 0.3);
   const phone = free[Math.floor(Math.random() * free.length)];
@@ -166,7 +195,6 @@ function tap(pid, itemId) {
   broadcast('scores', scoresMsg());
   return true;
 }
-
 function defuse(pid, itemId) {
   const it = items.get(itemId);
   if (!it || it.kind !== 'bomb' || it.phoneId !== pid || game.phase !== 'playing') return false;
@@ -174,25 +202,334 @@ function defuse(pid, itemId) {
   return true;
 }
 
-function removePlayer(id) {
-  const p = players.get(id);
-  if (!p) return;
-  for (const it of [...(itemByPhone.get(id) || [])]) removeItem(it, 'expire');
-  for (const res of p.clients) { try { res.end(); } catch (e) { /* nada */ } }
-  players.delete(id);
-  if (!players.size) { clearTimers(); game.phase = 'lobby'; }
-  else broadcastState();
+// =====================================================================
+//  CAMPEONATO / RESULTADOS
+// =====================================================================
+function showResults(key, groups, detail) {
+  const rows = []; let pos = 0;
+  groups.forEach(g => {
+    const pts = POINTS[Math.min(pos, POINTS.length - 1)] || 0;
+    g.forEach(id => {
+      rows.push({ id, place: pos + 1, pts, detail: detail && detail[id] });
+      if (S.mode === 'champ') S.total.set(id, (S.total.get(id) || 0) + pts);
+    });
+    pos += g.length;
+  });
+  const next = S.mode === 'champ' ? CHAMP_ORDER[S.qi + 1] || null : null;
+  S.scene = 'results'; S.tour = null;
+  S.results = { game: key, name: GAME_NAMES[key], rows, next, nextName: next ? GAME_NAMES[next] : null, champ: S.mode === 'champ' };
+  broadcastState();
 }
 
-// Limpieza: quita jugadores desconectados hace más de 30 s (fuera de la partida)
-setInterval(() => {
-  if (game.phase === 'playing' || game.phase === 'countdown') return;
+function launch(key) {
+  S.key = key;
+  if (key === 'botones') { startBotones(); return { ok: true }; }
+  return startTour(key);
+}
+
+function goMenu() {
+  clearGameTimers(); clearTour();
+  S.scene = 'menu'; S.results = null; S.mode = 'single'; S.key = null; S.total = new Map(); S.qi = 0;
+  game.phase = 'idle';
+  broadcastState();
+}
+
+// =====================================================================
+//  DUELOS 1 vs 1 (llaves con sorteo, triangular y final)
+// =====================================================================
+const pairKey = (a, b) => [a, b].sort().join('|');
+
+function clearTour() {
+  if (!S.tour) return;
+  clearTimeout(S.tour.timer);
+  S.tour.matches.forEach(clearMatch);
+  S.tour = null;
+}
+
+function startTour(gameKey) {
+  const ids = online().map(p => p.id);
+  if (ids.length < 2) return { ok: false, error: 'Hacen falta al menos 2 jugadores conectados.' };
+  clearTour();
+  S.scene = 'duels'; S.results = null;
+  S.tour = { game: gameKey, alive: shuffle([...ids]), outs: [], stage: '', label: '', matches: [], tri: null, finalTop: null, roundNo: 0, bye: null, rest: null, timer: null };
+  nextStage();
+  return { ok: true };
+}
+
+function pairUp(ids) {
+  let best = null, bestRep = 1e9;
+  for (let k = 0; k < 80; k++) {
+    const a = shuffle([...ids]); let rep = 0; const pairs = [];
+    for (let i = 0; i + 1 < a.length; i += 2) { pairs.push([a[i], a[i + 1]]); if (S.history.has(pairKey(a[i], a[i + 1]))) rep++; }
+    if (rep < bestRep) { bestRep = rep; best = { pairs, bye: a.length % 2 ? a[a.length - 1] : null }; if (!rep) break; }
+  }
+  return best;
+}
+
+function newMatch(a, b) {
+  S.history.add(pairKey(a, b));
+  return { id: S.nextMatch++, a, b, state: 'ready', ready: { a: false, b: false }, sa: 0, sb: 0, winner: null, diff: 0, timers: [], d: null };
+}
+
+function nextStage() {
+  const t = S.tour; if (!t) return;
+  clearTimeout(t.timer);
+  t.bye = null; t.rest = null;
+  const n = t.alive.length;
+  if (n === 3) {
+    t.stage = 'tri';
+    const ids = shuffle([...t.alive]);
+    t.tri = { ids, plays: shuffle([[0, 1], [1, 2], [0, 2]]), idx: 0, wins: {}, diff: {} };
+    ids.forEach(id => { t.tri.wins[id] = 0; t.tri.diff[id] = 0; });
+    startTriMatch(); return;
+  }
+  if (n === 2) { t.stage = 'final'; t.label = 'Final'; t.matches = [newMatch(t.alive[0], t.alive[1])]; }
+  else {
+    t.roundNo++; t.stage = 'ko'; t.label = n === 4 ? 'Semifinales' : 'Ronda ' + t.roundNo;
+    const { pairs, bye } = pairUp(t.alive);
+    t.matches = pairs.map(p => newMatch(p[0], p[1])); t.bye = bye;
+  }
+  broadcastState();
+}
+
+function startTriMatch() {
+  const t = S.tour, tr = t.tri; const pr = tr.plays[tr.idx];
+  const a = tr.ids[pr[0]], b = tr.ids[pr[1]];
+  t.rest = tr.ids.find(id => id !== a && id !== b);
+  t.label = `Triangular · partido ${tr.idx + 1} de 3`;
+  t.matches = [newMatch(a, b)];
+  broadcastState();
+}
+
+function clearMatch(m) {
+  m.timers.forEach(h => { clearTimeout(h); clearInterval(h); });
+  m.timers = [];
+}
+const later = (m, fn, ms) => { const h = setTimeout(fn, ms); m.timers.push(h); return h; };
+
+function findMatch(mid) { return S.tour && S.tour.matches.find(m => m.id === mid); }
+
+function setReady(pid, mid) {
+  const m = findMatch(mid);
+  if (!m || m.state !== 'ready') return false;
+  if (pid === m.a) m.ready.a = true; else if (pid === m.b) m.ready.b = true; else return false;
+  broadcastState();
+  if (m.ready.a && m.ready.b) startMatch(m);
+  return true;
+}
+
+function startMatch(m) {
+  m.state = 'countdown'; broadcastState();
+  let n = FAST ? 0 : 3;
+  const step = () => {
+    duelEvt(m, 'count', { n });
+    if (n === 0) { m.state = 'playing'; broadcastState(); DUELS[S.tour.game].begin(m); return; }
+    n--; later(m, step, 1000);
+  };
+  step();
+}
+
+function finishMatch(m, winnerId, diff) {
+  if (m.state === 'done') return;
+  clearMatch(m);
+  m.state = 'done'; m.winner = winnerId; m.diff = Math.max(0, Math.round(diff || 0));
+  duelEvt(m, 'end', { winner: winnerId });
+  broadcastState();
+  afterMatch(m);
+}
+
+function afterMatch(m) {
+  const t = S.tour; if (!t) return;
+  const loser = m.winner === m.a ? m.b : m.a;
+  const wait = FAST ? 200 : 3800;
+  if (t.stage === 'tri') {
+    const tr = t.tri;
+    tr.wins[m.winner]++; tr.diff[m.winner] += m.diff; tr.diff[loser] -= m.diff;
+    t.timer = setTimeout(() => {
+      tr.idx++;
+      if (tr.idx < 3) startTriMatch();
+      else {
+        const ranked = shuffle([...tr.ids]).sort((x, y) => tr.wins[y] - tr.wins[x] || tr.diff[y] - tr.diff[x]);
+        t.finalTop = ranked; finishTour();
+      }
+    }, wait);
+    return;
+  }
+  if (!t.matches.every(x => x.state === 'done')) { return; }
+  t.timer = setTimeout(() => {
+    const winners = t.matches.map(x => x.winner);
+    if (t.stage === 'final') {
+      const mm = t.matches[0]; t.finalTop = [mm.winner, mm.winner === mm.a ? mm.b : mm.a]; finishTour(); return;
+    }
+    t.outs.push(t.matches.map(x => ({ id: x.winner === x.a ? x.b : x.a, diff: x.diff })));
+    if (t.bye) winners.push(t.bye);
+    t.alive = winners;
+    nextStage();
+  }, wait);
+}
+
+function finishTour() {
+  const t = S.tour; if (!t) return;
+  const order = [...t.finalTop];
+  for (let r = t.outs.length - 1; r >= 0; r--) t.outs[r].sort((x, y) => y.diff - x.diff).forEach(x => { if (!order.includes(x.id)) order.push(x.id); });
+  online().forEach(p => { if (!order.includes(p.id)) order.push(p.id); });
+  showResults(t.game, order.map(id => [id]));
+}
+
+// Si alguien se desconecta en medio del duelo, pierde por abandono
+function checkForfeits() {
+  const t = S.tour; if (!t) return;
   const now = Date.now();
-  for (const p of [...players.values()]) if (!p.clients.size && now - p.lastSeen > 30000) removePlayer(p.id);
-}, 5000);
+  for (const m of t.matches) {
+    if (m.state === 'done') continue;
+    const off = id => { const p = players.get(id); return !p || (!p.clients.size && now - p.lastSeen > 20000); };
+    const oa = off(m.a), ob = off(m.b);
+    if (oa || ob) finishMatch(m, oa && !ob ? m.b : (ob && !oa ? m.a : (Math.random() < .5 ? m.a : m.b)), 0);
+  }
+}
+
+// ---------- Duelo del vaquero ----------
+const DECOYS = ['#FF4D4D', '#3D8BFF', '#FFC800', '#B26BFF', '#FF8A1F'];
+const vq = {
+  begin(m) { m.d = { phase: 'idle', lock: { a: 0, b: 0 }, goAt: 0 }; vq.round(m); },
+  round(m) {
+    const d = m.d; if (m.state !== 'playing') return;
+    d.phase = 'flashing'; d.lock = { a: 0, b: 0 };
+    duelEvt(m, 'wait', { sa: m.sa, sb: m.sb });
+    const k = FAST ? 0.05 : 1;
+    let at = rnd(1200, 2500) * k, last = null;
+    const nd = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < nd; i++) {
+      let c; do { c = DECOYS[Math.floor(Math.random() * DECOYS.length)]; } while (c === last); last = c;
+      later(m, () => duelEvt(m, 'on', { color: c }), at); at += 420 * k;
+      later(m, () => duelEvt(m, 'off'), at); at += rnd(300, 800) * k;
+    }
+    at += rnd(300, 1400) * k;
+    later(m, () => {
+      d.phase = 'go'; d.goAt = Date.now(); duelEvt(m, 'go');
+      later(m, () => {
+        if (d.phase !== 'go') return;
+        d.phase = 'between'; duelEvt(m, 'nobody');
+        later(m, () => vq.round(m), 1500 * k);
+      }, FAST ? 1500 : CFG.vqGoTimeoutMs);
+    }, at);
+  },
+  act(m, pid, body) {
+    if (body.act !== 'tap') return;
+    const d = m.d; if (!d || m.state !== 'playing') return;
+    const side = pid === m.a ? 'a' : 'b', now = Date.now();
+    if (d.lock[side] > now) return;
+    if (d.phase === 'flashing') { d.lock[side] = now + CFG.vqLockMs; duelEvt(m, 'false', { pid, ms: CFG.vqLockMs }); return; }
+    if (d.phase !== 'go') return;
+    d.phase = 'between';
+    if (side === 'a') m.sa++; else m.sb++;
+    duelEvt(m, 'point', { pid, ms: now - d.goAt, sa: m.sa, sb: m.sb });
+    broadcastState();
+    if (Math.max(m.sa, m.sb) >= CFG.vqTarget) { later(m, () => finishMatch(m, pid, Math.abs(m.sa - m.sb)), FAST ? 10 : 1200); }
+    else later(m, () => vq.round(m), FAST ? 10 : 2200);
+  }
+};
+
+// ---------- Tira y afloja ----------
+const tug = {
+  begin(m) {
+    m.d = { pos: 0, endsAt: Date.now() + CFG.tugMs };
+    m.timers.push(setInterval(() => tug.tick(m), 100));
+  },
+  tick(m) {
+    const d = m.d; if (m.state !== 'playing') return;
+    duelEvt(m, 'tug', { pos: Math.round(d.pos * 1000) / 1000, left: Math.max(0, Math.ceil((d.endsAt - Date.now()) / 1000)) });
+    if (Date.now() >= d.endsAt) {
+      if (Math.abs(d.pos) < 0.03) { d.endsAt += 5000; duelEvt(m, 'sudden'); return; } // desempate
+      tug.win(m);
+    }
+  },
+  win(m) { finishMatch(m, m.d.pos > 0 ? m.a : m.b, Math.abs(m.d.pos) * 100); },
+  act(m, pid, body) {
+    if (body.act !== 'pull' || m.state !== 'playing') return;
+    const n = Math.min(6, Math.max(0, Math.floor(Number(body.n) || 0)));
+    m.d.pos += (pid === m.a ? 1 : -1) * n * CFG.tugStep;
+    m.d.pos = Math.max(-1, Math.min(1, m.d.pos));
+    if (Math.abs(m.d.pos) >= 1) { tug.tick(m); tug.win(m); }
+  }
+};
+
+// ---------- Globo con preguntas ----------
+let qBag = [];
+function nextQuestion() {
+  if (!qBag.length) qBag = shuffle(QUESTIONS.map((_, i) => i));
+  const raw = QUESTIONS[qBag.pop()];
+  const opts = shuffle([raw[1], raw[2], raw[3]]);
+  return { text: raw[0], opts, ans: opts.indexOf(raw[1]) };
+}
+const glo = {
+  begin(m) {
+    m.d = { size: { a: 0, b: 0 }, turn: Math.random() < 0.5 ? 'a' : 'b', el: 0, last: Date.now(), q: null };
+    glo.ask(m);
+    m.timers.push(setInterval(() => glo.tick(m), 100));
+  },
+  who(m) { return m.d.turn === 'a' ? m.a : m.b; },
+  ask(m) {
+    const d = m.d; d.q = nextQuestion();
+    duelEvt(m, 'q', { to: glo.who(m), text: d.q.text, opts: d.q.opts });
+  },
+  tick(m) {
+    const d = m.d; if (m.state !== 'playing') return;
+    const now = Date.now(), dt = (now - d.last) / 1000; d.last = now; d.el += dt;
+    d.size[d.turn] += (1 / CFG.gloFullSec) * (1 + d.el / CFG.gloAccel) * dt;
+    glo.push(m);
+  },
+  push(m) {
+    const d = m.d;
+    duelEvt(m, 'glo', { a: Math.min(1, d.size.a), b: Math.min(1, d.size.b), turn: glo.who(m) });
+    if (d.size[d.turn] >= 1) {
+      const loser = glo.who(m);
+      duelEvt(m, 'pop', { loser });
+      finishMatch(m, loser === m.a ? m.b : m.a, Math.round(Math.abs(d.size.a - d.size.b) * 100));
+    }
+  },
+  act(m, pid, body) {
+    const d = m.d; if (body.act !== 'ans' || !d || m.state !== 'playing' || pid !== glo.who(m) || !d.q) return;
+    if (Number(body.opt) === d.q.ans) {
+      d.turn = d.turn === 'a' ? 'b' : 'a'; d.last = Date.now();
+      duelEvt(m, 'ok', { pid });
+      glo.ask(m);
+    } else {
+      d.size[d.turn] += CFG.gloWrongPenalty;
+      duelEvt(m, 'bad', { pid });
+      if (d.size[d.turn] >= 1) { glo.push(m); return; }
+      glo.ask(m);
+    }
+    glo.push(m);
+  }
+};
+const DUELS = { vaquero: { begin: vq.begin, act: vq.act }, tira: { begin: tug.begin, act: tug.act }, globo: { begin: glo.begin, act: glo.act } };
+
+// =====================================================================
+//  Jugadores y limpieza
+// =====================================================================
+const busy = () => S.scene === 'duels' || (S.scene === 'botones' && game.phase !== 'ended');
+
+function removePlayer(id) {
+  const p = players.get(id); if (!p) return;
+  for (const it of [...(itemByPhone.get(id) || [])]) removeItem(it, 'expire');
+  for (const res of p.clients) { try { res.end(); } catch (e) { /* nada */ } }
+  players.delete(id); S.total.delete(id);
+  if (!players.size) goMenu(); else broadcastState();
+}
+
+setInterval(() => {
+  if (!busy()) {
+    const now = Date.now();
+    for (const p of [...players.values()]) if (!p.clients.size && now - p.lastSeen > 30000) removePlayer(p.id);
+  }
+  checkForfeits();
+}, 4000);
 setInterval(() => { for (const p of players.values()) for (const res of p.clients) res.write(': ping\n\n'); }, 15000);
 
-// ---- HTTP ----
+// =====================================================================
+//  HTTP
+// =====================================================================
 function json(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(obj));
@@ -200,7 +537,7 @@ function json(res, code, obj) {
 function readBody(req, cb) {
   let raw = '';
   req.on('data', c => { raw += c; if (raw.length > 4096) req.destroy(); });
-  req.on('end', () => { try { cb(JSON.parse(raw || '{}')); } catch (e) { cb({}); } });
+  req.on('end', () => { try { cb(JSON.parse(raw || '{}')); } catch (e) { if (!(e instanceof SyntaxError)) console.error("ERR", e.stack); cb({}); } });
 }
 
 function handleApi(req, res, route) {
@@ -209,7 +546,8 @@ function handleApi(req, res, route) {
     if (route === '/api/join') {
       let p = players.get(pid);
       if (!p) {
-        if (game.phase === 'playing' || game.phase === 'countdown') return json(res, 409, { error: 'Hay una partida en curso. Esperá a que termine.' });
+        const canJoin = S.scene === 'menu' || S.scene === 'results' || (S.scene === 'botones' && game.phase === 'ended');
+        if (!canJoin) return json(res, 409, { error: 'Hay una partida en curso. Esperá a que termine.' });
         if (players.size >= CFG.maxPlayers) return json(res, 409, { error: 'La sala está llena.' });
         const used = new Set([...players.values()].map(x => x.skin));
         const skin = SKINS.find(s => !used.has(s)) || SKINS[0];
@@ -223,14 +561,42 @@ function handleApi(req, res, route) {
     }
     const p = players.get(pid);
     if (!p) return json(res, 404, { error: 'No estás en la sala' });
+
     if (route === '/api/start') {
-      if (game.phase !== 'lobby' && game.phase !== 'ended') return json(res, 200, { ok: false });
-      startCountdown();
+      const mode = String(body.mode || '');
+      const inMenu = S.scene === 'menu' || S.scene === 'results' || (S.scene === 'botones' && game.phase === 'ended');
+      if (!inMenu) return json(res, 200, { ok: false });
+      if (mode === 'campeonato') {
+        if (online().length < 2) return json(res, 200, { ok: false, error: 'Para el campeonato hacen falta al menos 2 jugadores.' });
+        S.mode = 'champ'; S.qi = 0; S.total = new Map(); S.history = new Set();
+        return json(res, 200, launch(CHAMP_ORDER[0]));
+      }
+      if (!GAME_NAMES[mode]) return json(res, 200, { ok: false });
+      S.mode = 'single'; S.total = new Map();
+      return json(res, 200, launch(mode));
+    }
+    if (route === '/api/next') { // campeonato: pasar al siguiente juego
+      if (S.scene !== 'results' || !S.results || !S.results.champ || !S.results.next) return json(res, 200, { ok: false });
+      S.qi++;
+      return json(res, 200, launch(CHAMP_ORDER[S.qi]));
+    }
+    if (route === '/api/menu') {
+      if (S.scene === 'menu' || S.scene === 'results' || (S.scene === 'botones' && game.phase === 'ended')) { goMenu(); return json(res, 200, { ok: true }); }
+      return json(res, 200, { ok: false });
+    }
+    if (route === '/api/ready') return json(res, 200, { ok: setReady(pid, Number(body.mid)) });
+    if (route === '/api/duel') {
+      const m = findMatch(Number(body.mid));
+      if (m && (pid === m.a || pid === m.b) && S.tour) DUELS[S.tour.game].act(m, pid, body);
       return json(res, 200, { ok: true });
     }
     if (route === '/api/tap') return json(res, 200, { ok: tap(pid, Number(body.item)) });
     if (route === '/api/defuse') return json(res, 200, { ok: defuse(pid, Number(body.item)) });
-    if (route === '/api/leave') { removePlayer(pid); return json(res, 200, { ok: true }); }
+    if (route === '/api/leave') {
+      if (busy()) { for (const r of p.clients) { try { r.end(); } catch (e) { /* nada */ } } p.clients.clear(); p.lastSeen = Date.now(); broadcastState(); }
+      else removePlayer(pid);
+      return json(res, 200, { ok: true });
+    }
     json(res, 404, { error: 'no existe' });
   });
 }
@@ -265,7 +631,7 @@ server.listen(PORT, '0.0.0.0', () => {
   const ips = [];
   for (const list of Object.values(os.networkInterfaces())) for (const n of list || []) if (n.family === 'IPv4' && !n.internal) ips.push(n.address);
   console.log('\n  🎮  TOCÁ LO TUYO — servidor andando\n');
-  console.log('  Que cada celu (conectado al mismo WiFi) abra en el navegador:\n');
+  console.log('  Que cada celu abra en el navegador:\n');
   if (ips.length) ips.forEach(ip => console.log(`     http://${ip}:${PORT}`));
   else console.log(`     http://<IP de esta compu>:${PORT}`);
   console.log('\n  (Ctrl+C para cerrar)\n');
