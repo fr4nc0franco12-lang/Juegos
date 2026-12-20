@@ -730,21 +730,21 @@ function buildCq() {
   const T = S.team, cq = T.cq, g = document.createElement('div'); g.id = 'cqg';
   g.style.gridTemplateColumns = `repeat(${cq.cols},1fr)`; g.style.gridTemplateRows = `repeat(${cq.rows},1fr)`;
   const mine = cq.board[pid] || [];
-  tv.cells = []; tv.off = []; tv.shown = [];
+  tv.cells = []; tv.off = []; tv.shown = []; tv.prev = []; tv.chg = [];
   for (let i = 0; i < cq.cols * cq.rows; i++) {
     const c = document.createElement('div'); c.className = 'cqc'; c.dataset.i = i; c.innerHTML = '<i></i>';
     if (mine[i] >= 0) c.style.background = T.teams[mine[i]].color;
     if (cq.gold && cq.gold.ph === pid && cq.gold.i === i) c.classList.add('gold');
-    g.appendChild(c); tv.cells.push(c); tv.off.push(Math.random() * 10000); tv.shown.push(-1);
+    g.appendChild(c); tv.cells.push(c); tv.off.push(Math.random() * 10000); tv.shown.push(-1); tv.prev.push(-1); tv.chg.push(0);
   }
   $('#tmgame').appendChild(g);
   const k = T.teams.length;
   const paint = () => {
     const T2 = S.team; if (!T2) return;
-    const left = T2.left || 60, per = left > 30 ? 900 : left > 10 ? 700 : 520, now = Date.now();
+    const left = T2.left || 60, per = left > 30 ? 1300 : left > 10 ? 1100 : 900, now = Date.now();
     for (let i = 0; i < tv.cells.length; i++) {
       const t = Math.floor((now + tv.off[i]) / per) % k;
-      if (t !== tv.shown[i]) { tv.shown[i] = t; tv.cells[i].firstChild.style.background = T2.teams[t].color; }
+      if (t !== tv.shown[i]) { tv.prev[i] = tv.shown[i]; tv.chg[i] = now; tv.shown[i] = t; tv.cells[i].firstChild.style.background = T2.teams[t].color; }
     }
   };
   paint(); tv.iv = setInterval(paint, 40);
@@ -752,7 +752,7 @@ function buildCq() {
     ev.preventDefault(); unlock();
     if (!S.team || S.team.phase !== 'playing') return;
     const c = ev.target.closest('.cqc'); if (!c) return;
-    const i = Number(c.dataset.i), team = tv.shown[i];
+    const i = Number(c.dataset.i), team = (Date.now() - tv.chg[i] < 250 && tv.prev[i] >= 0) ? tv.prev[i] : tv.shown[i];
     c.style.background = S.team.teams[team].color; c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit');
     tone(team === tv.mi ? 700 : 300, .06, 'square', .08); vib(15);
     api('/api/cq', { i, team });
