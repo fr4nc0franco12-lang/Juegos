@@ -14,15 +14,19 @@ El primero que entra es el dueño (🎮): es el único que elige el juego, da "S
 El dueño tiene un botón **⏹ Terminar** (abajo a la derecha) para cortar cualquier juego o el campeonato y volver al menú.
 
 ## Torneo de duelos (nuevo)
-Desde el menú se elige un juego suelto o el **Campeonato** (los 5 juegos seguidos, puntos 4/3/2/1/0 por puesto):
+Desde el menú se elige un juego suelto o el **Campeonato** (los 7 juegos seguidos, puntos 4/3/2/1/0 por puesto; en los juegos en equipo, 3 puntos a cada uno del equipo ganador, 1 al segundo y 0 al tercero. Con menos de 4 jugadores, los juegos en equipo se saltean):
 - **Botones** (todos contra todos): el juego de arriba.
 - **Duelo del vaquero** (1 vs 1): salen colores de distracción; tocá solo en **VERDE**. Tocar mal te traba 1,5 s. Gana quien llega a 3.
 - **Tira y afloja** (1 vs 1): tocá con un dedo para empujar la barra hacia el rival.
 - **Papa caliente** (todos contra todos): la papa cae en un celu; si cae en el tuyo, tocala y sale volando a otro al azar. La mecha dura un tiempo secreto; cuando explota, quemadura 🔥 para el dueño del celu. Gana quien tenga menos quemaduras (si empatan, el que tuvo la papa menos tiempo). A mitad de partida aparece una segunda papa.
+- **🎨 Conquista** (equipos, 4 o más): cada casillero tiene una bolita que cambia de color. Tocalo cuando la bolita sea del color de tu equipo y queda pintado de tu color. Los dorados ⭐ valen 5. Dura 1 minuto; gana el equipo con más puntos.
+- **💣 Código secreto** (equipos, 4 o más): a uno del equipo le aparece un desafío (un color, una cuenta, una adivinanza…) y a otro las 4 respuestas. El que ve el desafío le dice al otro qué tocar. Si toca mal, la bomba vuelve a empezar. Bombas de 4, 5 y 6 pasos; gana el primer equipo que desactiva las 3. Los desafíos fijos están en `desafios.js`.
 - **Globo con preguntas** (1 vs 1): se infla el globo de quien tiene el turno; respondé bien para pasárselo al rival. Si respondés mal, sigue inflándose. El que explota pierde.
 
+Equipos: siempre 2, sorteados al azar (con 9 jugadores, 3 equipos de 3). Si queda uno más de un lado, en Conquista los puntos del equipo chico se multiplican para compensar.
+
 Los duelos se sortean al azar, todos a la vez, y se evita repetir rival entre juego y juego. Con cantidad impar hay un descanso; con 3 ganadores se juega un triangular. Las preguntas están en `preguntas.js` (se pueden agregar: `[pregunta, correcta, falsa1, falsa2]`).
-En Render hay que subir también `preguntas.js` (está en la raíz, junto a `server.js`).
+En Render hay que subir también `preguntas.js` y `desafios.js` (están en la raíz, junto a `server.js`).
 
 ## Cómo ponerlo a andar (una sola vez por noche)
 1. En una compu de la casa (Windows, Mac o Linux) instalá **Node.js** (nodejs.org, versión LTS). No hace falta instalar nada más.

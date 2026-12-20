@@ -37,11 +37,28 @@ const CFG = {
   papaFuseMax: 13000,
   papaSecondAt: 0.45,   // a partir de este punto de la partida hay DOS papas a la vez
   papaRespawnMs: 1600,  // cuánto tarda en aparecer una papa nueva después de explotar
-  papaLandMs: 450       // al caer en un celu, durante este rato todavía no se puede tocar
+  papaLandMs: 450,      // al caer en un celu, durante este rato todavía no se puede tocar
+  // Juegos en equipo (mínimo 4 jugadores)
+  teamShowMs: 5000,     // cuánto se muestra "Sos del equipo…" antes de arrancar
+  cqSeconds: Number(process.env.CQ_SECONDS) || 60, // Conquista: duración
+  cqCols: 4, cqRows: 5, // casilleros por celu
+  cqGoldEveryMs: 7000,  // cada cuánto aparece un casillero dorado
+  cqGoldMs: 5000,       // cuánto dura dorado
+  cqGoldValue: 5,       // cuánto vale un casillero conquistado mientras estaba dorado
+  csBombs: [4, 5, 6],   // Código secreto: pasos de cada bomba (gana quien desactiva todas)
+  csMaxSeconds: 240,    // si nadie termina, gana quien llegó más lejos
+  csWrongLockMs: 1200   // después de un error, la bomba nueva tarda esto en aparecer
 };
+const TEAM_POINTS = [3, 1, 0]; // puntos de campeonato para cada integrante según el puesto del equipo
+const TEAM_GAMES = ['conquista', 'codigo'];
+const TEAMS = [
+  { name: 'Rojo', color: '#FF3B3B', emoji: '🔴' },
+  { name: 'Azul', color: '#2F7BFF', emoji: '🔵' },
+  { name: 'Verde', color: '#22C55E', emoji: '🟢' }
+];
 const POINTS = [4, 3, 2, 1, 0, 0]; // puntos del campeonato por puesto
-const CHAMP_ORDER = ['botones', 'vaquero', 'papa', 'tira', 'globo'];
-const GAME_NAMES = { botones: 'Tocá lo tuyo', vaquero: 'Duelo del vaquero', tira: 'Tira y afloja', globo: 'Globo con preguntas', papa: 'Papa caliente' };
+const CHAMP_ORDER = ['botones', 'vaquero', 'conquista', 'papa', 'tira', 'codigo', 'globo'];
+const GAME_NAMES = { botones: 'Tocá lo tuyo', vaquero: 'Duelo del vaquero', tira: 'Tira y afloja', globo: 'Globo con preguntas', papa: 'Papa caliente', conquista: 'Conquista', codigo: 'Código secreto' };
 
 const SKINS = [
   { color: '#FFC800', symbol: '👑' }, { color: '#FF4D4D', symbol: '⭐' },
@@ -78,6 +95,7 @@ function tourPub() {
 const snapshot = () => ({
   scene: S.scene, phase: game.phase, left: game.left, total: CFG.gameSeconds, max: CFG.maxPlayers,
   papa: { phase: pg.phase, left: pg.left, total: CFG.papaSeconds, burns: Object.fromEntries(pg.burns) },
+  team: teamPub(),
   owner: ownerId(), mode: S.mode, key: S.key, players: [...players.values()].map(pub), tour: tourPub(), results: S.results
 });
 
@@ -329,27 +347,235 @@ function finishPapa() {
 }
 
 // =====================================================================
+//  JUEGOS EN EQUIPO (Conquista y Código secreto)
+//  Siempre 2 equipos; con 9 jugadores, 3 de 3. Con 5 o 7, el equipo
+//  más chico tiene compensación en Conquista.
+// =====================================================================
+const TS = { key: null, phase: 'idle', teams: [], t: {}, endsAt: 0, cq: null, cs: null };
+const teamOf = pid => TS.teams.findIndex(t => t.members.includes(pid));
+function teamPub() {
+  if (!TS.key) return null;
+  const o = { key: TS.key, phase: TS.phase, left: TS.endsAt ? Math.max(0, Math.round((TS.endsAt - Date.now()) / 1000)) : 0,
+    teams: TS.teams.map(t => ({ name: t.name, color: t.color, emoji: t.emoji, members: t.members, factor: t.factor, score: t.score })) };
+  if (TS.cq) o.cq = { cols: CFG.cqCols, rows: CFG.cqRows, board: TS.cq.board, gold: TS.cq.gold };
+  if (TS.cs) o.cs = { bombs: CFG.csBombs, st: TS.cs.st.map(csPub) };
+  return o;
+}
+function clearTeam() {
+  for (const k of Object.keys(TS.t)) { clearTimeout(TS.t[k]); clearInterval(TS.t[k]); }
+  TS.t = {}; TS.key = null; TS.phase = 'idle'; TS.teams = []; TS.cq = null; TS.cs = null; TS.endsAt = 0;
+}
+function makeTeams() {
+  const ids = shuffle(online().map(p => p.id));
+  const k = ids.length === 9 ? 3 : 2;
+  const teams = TEAMS.slice(0, k).map(t => Object.assign({}, t, { members: [], score: 0, factor: 1 }));
+  ids.forEach((id, i) => teams[i % k].members.push(id));
+  const big = Math.max(...teams.map(t => t.members.length));
+  teams.forEach(t => { t.factor = TS.key === 'conquista' ? Math.round(big / t.members.length * 100) / 100 : 1; });
+  return teams;
+}
+const teamEvt = (t, extra) => broadcast('team', Object.assign({ t }, extra || {}));
+
+function startTeam(key) {
+  if (online().length < 4) return { ok: false, error: 'Los juegos en equipo son de 4 jugadores o más.' };
+  clearTeam();
+  TS.key = key; TS.teams = makeTeams(); TS.phase = 'teams';
+  if (key === 'conquista') cqSetup(); else csSetup();
+  S.scene = 'team'; broadcastState();
+  TS.t.show = setTimeout(() => {
+    TS.phase = 'countdown'; broadcastState();
+    let n = FAST ? 0 : CFG.countdownFrom;
+    const step = () => {
+      broadcast('count', { n });
+      if (n === 0) { TS.phase = 'playing'; (key === 'conquista' ? cqStart : csStart)(); broadcastState(); return; }
+      n--; TS.t.count = setTimeout(step, 1000);
+    };
+    step();
+  }, FAST ? 300 : CFG.teamShowMs);
+  return { ok: true };
+}
+
+function finishTeam(detailFn) {
+  if (TS.phase === 'ended') return;
+  TS.phase = 'ended';
+  for (const k of Object.keys(TS.t)) { clearTimeout(TS.t[k]); clearInterval(TS.t[k]); }
+  const order = TS.teams.map((t, i) => i).sort((a, b) => TS.teams[b].score - TS.teams[a].score);
+  const groups = [], ptsList = [], detail = {};
+  let rank = 0;
+  order.forEach((ti, j) => {
+    const t = TS.teams[ti], mem = t.members.filter(id => players.has(id));
+    const prev = j > 0 ? TS.teams[order[j - 1]] : null;
+    if (prev && prev.score === t.score) { groups[groups.length - 1].push(...mem); }
+    else { rank = j; groups.push(mem); ptsList.push(TEAM_POINTS[Math.min(rank, TEAM_POINTS.length - 1)]); }
+    mem.forEach(id => { detail[id] = `${t.emoji} Equipo ${t.name} · ` + detailFn(t); });
+  });
+  const key = TS.key, teams = TS.teams.map(t => ({ name: t.name, emoji: t.emoji, color: t.color, score: t.score, members: t.members }));
+  clearTeam();
+  showResults(key, groups, detail, ptsList, teams);
+}
+
+// ---------------- CONQUISTA ----------------
+// Cada casillero tiene una bolita que va cambiando de color (un color por equipo).
+// Al tocarlo, el casillero queda del color que mostraba la bolita en ese momento.
+function cqSetup() {
+  const board = {};
+  for (const id of TS.teams.flatMap(t => t.members)) board[id] = Array(CFG.cqCols * CFG.cqRows).fill(-1);
+  TS.cq = { board, vals: {}, gold: null };
+  for (const id in board) TS.cq.vals[id] = Array(CFG.cqCols * CFG.cqRows).fill(1);
+}
+function cqScore() {
+  const raw = TS.teams.map(() => 0);
+  for (const id in TS.cq.board) TS.cq.board[id].forEach((t, i) => { if (t >= 0) raw[t] += TS.cq.vals[id][i]; });
+  TS.teams.forEach((t, i) => { t.raw = raw[i]; t.score = Math.round(raw[i] * t.factor); });
+}
+function cqStart() {
+  TS.endsAt = Date.now() + CFG.cqSeconds * 1000;
+  TS.t.tick = setInterval(() => teamEvt('tick', { left: Math.max(0, Math.round((TS.endsAt - Date.now()) / 1000)) }), 1000);
+  TS.t.end = setTimeout(() => { cqScore(); finishTeam(t => `${t.score} puntos` + (t.factor !== 1 ? ` (${t.raw} casilleros × ${t.factor})` : '')); }, CFG.cqSeconds * 1000);
+  TS.t.gold = setInterval(cqGold, FAST ? 1500 : CFG.cqGoldEveryMs);
+}
+function cqGold() {
+  const phones = Object.keys(TS.cq.board).filter(id => { const p = players.get(id); return p && p.clients.size; });
+  if (!phones.length) return;
+  const ph = phones[Math.floor(Math.random() * phones.length)], i = Math.floor(Math.random() * CFG.cqCols * CFG.cqRows);
+  TS.cq.gold = { ph, i, until: Date.now() + CFG.cqGoldMs };
+  teamEvt('gold', { ph, i, ms: CFG.cqGoldMs });
+  clearTimeout(TS.t.goldOff);
+  TS.t.goldOff = setTimeout(() => { if (TS.cq && TS.cq.gold && TS.cq.gold.ph === ph && TS.cq.gold.i === i) { TS.cq.gold = null; teamEvt('gold', { ph: null }); } }, CFG.cqGoldMs);
+}
+function cqTap(pid, body) {
+  if (!TS.cq || TS.phase !== 'playing') return false;
+  const i = Number(body.i), team = Number(body.team), b = TS.cq.board[pid];
+  if (!b || !(i >= 0 && i < b.length) || !(team >= 0 && team < TS.teams.length)) return false;
+  const g = TS.cq.gold, isGold = g && g.ph === pid && g.i === i;
+  if (b[i] === team && !isGold) return false;
+  b[i] = team;
+  if (isGold) { TS.cq.vals[pid][i] = CFG.cqGoldValue; TS.cq.gold = null; clearTimeout(TS.t.goldOff); }
+  cqScore();
+  teamEvt('cell', { ph: pid, i, team, val: TS.cq.vals[pid][i], gold: !!isGold, scores: TS.teams.map(t => t.score) });
+  return true;
+}
+
+// ---------------- CÓDIGO SECRETO ----------------
+// En cada paso, a un integrante le aparece el desafío ("3 × 7 =") y a OTRO
+// integrante las 4 opciones. El primero tiene que decirle al segundo qué tocar.
+const DESAFIOS = require('./desafios.js');
+let desBag = [];
+const COLORS = [['🔴', 'ROJO'], ['🟢', 'VERDE'], ['🔵', 'AZUL'], ['🟡', 'AMARILLO']];
+function makeChallenge() {
+  const r = Math.random();
+  const opts4 = (ans, wrong) => { const o = shuffle([ans, ...wrong]); return { opts: o, ans: o.indexOf(ans) }; };
+  const numWrong = (ans, spread) => { const w = new Set(); while (w.size < 3) { const v = ans + Math.round(rnd(-spread, spread)); if (v !== ans && v >= 0) w.add(String(v)); } return [...w]; };
+  if (r < 0.2) { // color
+    const c = COLORS[Math.floor(Math.random() * 4)];
+    return Object.assign({ text: `${c[0]} ${c[1]}` }, opts4(c[0] + ' ' + c[1][0] + c[1].slice(1).toLowerCase(), COLORS.filter(x => x !== c).map(x => x[0] + ' ' + x[1][0] + x[1].slice(1).toLowerCase())));
+  }
+  if (r < 0.45) { // cuenta
+    const k = Math.random(); let text, ans;
+    if (k < 0.45) { const a = 2 + Math.floor(Math.random() * 8), b = 2 + Math.floor(Math.random() * 8); text = `${a} × ${b} =`; ans = a * b; }
+    else if (k < 0.75) { const a = 5 + Math.floor(Math.random() * 45), b = 3 + Math.floor(Math.random() * 30); text = `${a} + ${b} =`; ans = a + b; }
+    else { const a = 20 + Math.floor(Math.random() * 60), b = 3 + Math.floor(Math.random() * 18); text = `${a} − ${b} =`; ans = a - b; }
+    return Object.assign({ text }, opts4(String(ans), numWrong(ans, ans > 20 ? 10 : 5)));
+  }
+  if (r < 0.55) { // serie
+    const st = 1 + Math.floor(Math.random() * 10), d = [2, 3, 5, 10][Math.floor(Math.random() * 4)];
+    const ans = st + 3 * d;
+    return Object.assign({ text: `Seguí la serie: ${st}, ${st + d}, ${st + 2 * d}, …` }, opts4(String(ans), numWrong(ans, d * 1.5 + 2)));
+  }
+  if (!desBag.length) desBag = shuffle(DESAFIOS.slice());
+  const q = desBag.pop();
+  return Object.assign({ text: q[0] }, opts4(q[1], q.slice(2)));
+}
+function csSetup() { TS.cs = { st: TS.teams.map(() => ({ bomb: 0, step: 0, cur: null, lastTapper: null, lockUntil: 0, done: false })) }; }
+function csPub(st) { return { bomb: st.bomb, step: st.step, done: st.done, cur: st.cur && Object.assign({ caller: st.cur.caller, tapper: st.cur.tapper, text: st.cur.text, opts: st.cur.opts }, FAST ? { ans: st.cur.ans } : {}) }; }
+function csLen(st) { return CFG.csBombs[Math.min(st.bomb, CFG.csBombs.length - 1)]; }
+function csNewStep(ti) {
+  const st = TS.cs.st[ti], mem = TS.teams[ti].members.filter(id => { const p = players.get(id); return p && p.clients.size; });
+  const pool = mem.length >= 2 ? mem : TS.teams[ti].members;
+  let tapper = pool[Math.floor(Math.random() * pool.length)];
+  if (pool.length > 2 && tapper === st.lastTapper) tapper = pool.filter(x => x !== tapper)[Math.floor(Math.random() * (pool.length - 1))];
+  const callers = pool.filter(x => x !== tapper);
+  const caller = callers[Math.floor(Math.random() * callers.length)];
+  st.lastTapper = tapper;
+  st.cur = Object.assign({ caller, tapper }, makeChallenge());
+  teamEvt('cs', { team: ti, st: csPub(st), len: csLen(st) });
+}
+function csScoreOf(st) { let s = 0; for (let b = 0; b < st.bomb; b++) s += CFG.csBombs[b]; return s + st.step; }
+function csStart() {
+  TS.endsAt = Date.now() + CFG.csMaxSeconds * 1000;
+  TS.t.tick = setInterval(() => teamEvt('tick', { left: Math.max(0, Math.round((TS.endsAt - Date.now()) / 1000)) }), 1000);
+  TS.t.end = setTimeout(() => csFinish(), CFG.csMaxSeconds * 1000);
+  TS.teams.forEach((t, i) => csNewStep(i));
+}
+function csFinish() {
+  TS.teams.forEach((t, i) => { const st = TS.cs.st[i]; t.score = csScoreOf(st); t.bombsDone = st.bomb; t.stepNow = st.step; });
+  const total = CFG.csBombs.length;
+  finishTeam(t => t.bombsDone >= total ? `¡desactivó las ${total} bombas!` : `${t.bombsDone} de ${total} bombas` + (t.stepNow ? ` y ${t.stepNow} paso${t.stepNow > 1 ? 's' : ''}` : ''));
+}
+function csAnswer(pid, body) {
+  if (!TS.cs || TS.phase !== 'playing') return false;
+  const ti = teamOf(pid); if (ti < 0) return false;
+  const st = TS.cs.st[ti];
+  if (!st.cur || st.cur.tapper !== pid || Date.now() < st.lockUntil || st.done) return false;
+  if (Number(body.opt) === st.cur.ans) {
+    st.step++;
+    if (st.step >= csLen(st)) {
+      st.bomb++; st.step = 0; TS.teams[ti].bombsDone = st.bomb;
+      teamEvt('csok', { team: ti, defused: true, bomb: st.bomb });
+      if (st.bomb >= CFG.csBombs.length) { st.done = true; st.cur = null; TS.teams.forEach((t, i) => { t.bombsDone = TS.cs.st[i].bomb; }); csFinish(); return true; }
+      st.cur = null; st.lockUntil = Date.now() + 1200;
+      TS.t['nb' + ti] = setTimeout(() => csNewStep(ti), 1200);
+      return true;
+    }
+    teamEvt('csok', { team: ti, defused: false });
+    csNewStep(ti);
+  } else {
+    st.step = 0; st.cur = null; st.lockUntil = Date.now() + CFG.csWrongLockMs;
+    teamEvt('csbad', { team: ti, by: pid });
+    TS.t['wb' + ti] = setTimeout(() => csNewStep(ti), CFG.csWrongLockMs);
+  }
+  return true;
+}
+// Si se desconecta alguien que tenía que decir o tocar, se rearma el paso.
+function teamCheckOffline() {
+  if (TS.phase !== 'playing' || !TS.cs) return;
+  TS.cs.st.forEach((st, ti) => {
+    if (!st.cur) return;
+    const off = id => { const p = players.get(id); return !p || !p.clients.size; };
+    if (off(st.cur.caller) || off(st.cur.tapper)) csNewStep(ti);
+  });
+}
+
+// =====================================================================
 //  CAMPEONATO / RESULTADOS
 // =====================================================================
-function showResults(key, groups, detail) {
+// En el campeonato, los juegos en equipo se saltean si hay menos de 4 jugadores.
+function champNext(qi) {
+  for (let i = qi + 1; i < CHAMP_ORDER.length; i++) if (!TEAM_GAMES.includes(CHAMP_ORDER[i]) || online().length >= 4) return i;
+  return -1;
+}
+function showResults(key, groups, detail, ptsList, teams) {
   const rows = []; let pos = 0;
-  groups.forEach(g => {
-    const pts = POINTS[Math.min(pos, POINTS.length - 1)] || 0;
+  groups.forEach((g, gi) => {
+    const pts = ptsList ? (ptsList[gi] || 0) : (POINTS[Math.min(pos, POINTS.length - 1)] || 0);
+    const place = ptsList ? gi + 1 : pos + 1;
     g.forEach(id => {
-      rows.push({ id, place: pos + 1, pts, detail: detail && detail[id] });
+      rows.push({ id, place, pts, detail: detail && detail[id] });
       if (S.mode === 'champ') S.total.set(id, (S.total.get(id) || 0) + pts);
     });
     pos += g.length;
   });
-  const next = S.mode === 'champ' ? CHAMP_ORDER[S.qi + 1] || null : null;
+  const ni = S.mode === 'champ' ? champNext(S.qi) : -1;
+  const next = ni >= 0 ? CHAMP_ORDER[ni] : null;
   S.scene = 'results'; S.tour = null;
-  S.results = { game: key, name: GAME_NAMES[key], rows, next, nextName: next ? GAME_NAMES[next] : null, champ: S.mode === 'champ' };
+  S.results = { game: key, name: GAME_NAMES[key], rows, next, teams: teams || null, nextName: next ? GAME_NAMES[next] : null, champ: S.mode === 'champ' };
   broadcastState();
 }
 
 function launch(key) {
   S.key = key;
   if (key === 'botones') { startBotones(); return { ok: true }; }
+  if (TEAM_GAMES.includes(key)) return startTeam(key);
   if (key === 'papa') {
     if (online().length < 2) return { ok: false, error: 'Para la papa caliente hacen falta al menos 2 jugadores.' };
     startPapa(); return { ok: true };
@@ -358,7 +584,7 @@ function launch(key) {
 }
 
 function goMenu() {
-  clearGameTimers(); clearTour(); clearPapa(); pg.phase = 'idle';
+  clearGameTimers(); clearTour(); clearPapa(); pg.phase = 'idle'; clearTeam();
   S.scene = 'menu'; S.results = null; S.mode = 'single'; S.key = null; S.total = new Map(); S.qi = 0;
   game.phase = 'idle';
   broadcastState();
@@ -638,7 +864,7 @@ const DUELS = { vaquero: { begin: vq.begin, act: vq.act }, tira: { begin: tug.be
 // =====================================================================
 //  Jugadores y limpieza
 // =====================================================================
-const busy = () => S.scene === 'duels' || S.scene === 'papa' || (S.scene === 'botones' && game.phase !== 'ended');
+const busy = () => S.scene === 'duels' || S.scene === 'papa' || S.scene === 'team' || (S.scene === 'botones' && game.phase !== 'ended');
 
 function removePlayer(id) {
   const p = players.get(id); if (!p) return;
@@ -655,6 +881,7 @@ setInterval(() => {
   }
   checkForfeits();
   papaCheckOffline();
+  teamCheckOffline();
 }, 4000);
 setInterval(() => { for (const p of players.values()) for (const res of p.clients) res.write(': ping\n\n'); }, 15000);
 
@@ -711,7 +938,8 @@ function handleApi(req, res, route) {
     }
     if (route === '/api/next') { // campeonato: pasar al siguiente juego
       if (S.scene !== 'results' || !S.results || !S.results.champ || !S.results.next) return json(res, 200, { ok: false });
-      S.qi++;
+      const ni = champNext(S.qi); if (ni < 0) return json(res, 200, { ok: false });
+      S.qi = ni;
       return json(res, 200, launch(CHAMP_ORDER[S.qi]));
     }
     if (route === '/api/menu') {
@@ -724,6 +952,8 @@ function handleApi(req, res, route) {
       if (m && (pid === m.a || pid === m.b) && S.tour) DUELS[S.tour.game].act(m, pid, body);
       return json(res, 200, { ok: true });
     }
+    if (route === '/api/cq') return json(res, 200, { ok: cqTap(pid, body) });
+    if (route === '/api/cs') return json(res, 200, { ok: csAnswer(pid, body) });
     if (route === '/api/papa') return json(res, 200, { ok: passPot(pid, Number(body.item)) });
     if (route === '/api/tap') return json(res, 200, { ok: tap(pid, Number(body.item)) });
     if (route === '/api/defuse') return json(res, 200, { ok: defuse(pid, Number(body.item)) });

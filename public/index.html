@@ -140,6 +140,46 @@ button:disabled{opacity:.45}
 #btn-end{position:absolute;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;display:none;font-size:14px;padding:8px 12px;background:#3a1420;color:#ffb3c1;border-radius:12px;opacity:.85}
 #btn-end.on{display:block}
 .owait{color:#cdd5e6;text-align:center;font-weight:700;padding:8px}
+/* equipos */
+#s-team{display:none;flex-direction:column}
+#s-team.on{display:flex}
+#tmbar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--tc,#444);color:#fff;font-weight:900;text-shadow:0 1px 3px #0006}
+#tmname{flex:1;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tmtime{font-size:22px;opacity:.85;min-width:34px;text-align:right}
+#tmscore{display:flex;gap:6px;padding:6px 10px;background:#0b0f17}
+#tmscore .ts{flex:1;border-radius:10px;padding:4px 8px;font-weight:900;font-size:18px;display:flex;justify-content:space-between;color:#fff;text-shadow:0 1px 3px #0007;transition:transform .2s}
+#tmscore .ts.mine{outline:3px solid #fff}
+#tmbody{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column}
+#tmintro{position:absolute;inset:0;z-index:4;background:#0b0f17;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}
+#tmintro.on{display:flex}
+#tmintro .big{font-size:30px;font-weight:900;padding:16px 22px;border-radius:18px;color:#fff;text-shadow:0 2px 4px #0006}
+#tmintro .mem{font-size:20px;line-height:1.5}
+#tmintro .oth{font-size:15px;color:#9aa6bf}
+#cqg{flex:1;display:grid;gap:6px;padding:8px 8px 54px;touch-action:none}
+.cqc{position:relative;border-radius:12px;background:#1b2233;display:flex;align-items:center;justify-content:center;transition:background .15s}
+.cqc i{width:46%;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 3px #0005,0 0 14px #0008;pointer-events:none}
+.cqc.gold{box-shadow:0 0 0 4px #ffd400,0 0 22px #ffd400;animation:hot .15s infinite alternate}
+.cqc.gold::after{content:"⭐";position:absolute;top:2px;right:4px;font-size:16px}
+.cqc.v5::before{content:"⭐";position:absolute;top:2px;left:4px;font-size:13px}
+.cqc.hit{animation:bump .25s}
+#cs{flex:1;display:flex;flex-direction:column;padding:12px 14px 54px;gap:10px}
+#csprog{font-size:17px;font-weight:800;text-align:center;color:#cdd5e6}
+#csdots{display:flex;justify-content:center;gap:8px}
+#csdots b{width:22px;height:22px;border-radius:50%;background:#232c42}
+#csdots b.ok{background:#1fe36b}#csdots b.cur{background:#ffd400;animation:tt .6s infinite}
+#csmain{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;text-align:center}
+#csmain .who{font-size:20px;font-weight:800}
+#csmain .say{font-size:32px;font-weight:900;line-height:1.2;background:#141a27;border:3px solid var(--tc,#555);border-radius:18px;padding:18px;width:100%}
+#csopts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+#csopts button{font-size:24px;min-height:84px;padding:8px;background:#1b2233;border:2px solid #2c3755}
+#csmain .idle{font-size:19px;color:#9aa6bf}
+#csriv{display:flex;flex-direction:column;gap:4px}
+#csriv .rv{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}
+#csriv .rv .bar{flex:1;height:10px;background:#232c42;border-radius:6px;overflow:hidden}
+#csriv .rv .bar i{display:block;height:100%}
+#csflash{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:34px;font-weight:900;z-index:3;text-align:center;padding:20px}
+#csflash.on{display:flex}
+#csflash.ok{background:#0d3d22ee;color:#7dffb0}#csflash.bad{background:#4a0d0dee;color:#ffb3b3}
 </style>
 </head>
 <body>
@@ -162,6 +202,8 @@ button:disabled{opacity:.45}
       <button class="gbtn" data-mode="vaquero"><b>🤠 Duelo del vaquero</b><small>1 contra 1 · tocá solo con verde</small></button>
       <button class="gbtn" data-mode="tira"><b>💪 Tira y afloja</b><small>1 contra 1 · tocá lo más rápido que puedas</small></button>
       <button class="gbtn" data-mode="papa"><b>🥔 Papa caliente</b><small>Todos contra todos · que no te explote a vos</small></button>
+      <button class="gbtn" data-mode="conquista"><b>🎨 Conquista</b><small>En equipos · 4 o más · pintá casilleros de tu color</small></button>
+      <button class="gbtn" data-mode="codigo"><b>💣 Código secreto</b><small>En equipos · 4 o más · decile a tu compañero qué tocar</small></button>
       <button class="gbtn" data-mode="globo"><b>🎈 Globo con preguntas</b><small>1 contra 1 · respondé antes de que explote</small></button>
       <div class="rules" id="rules"></div>
     </div>
@@ -207,6 +249,12 @@ button:disabled{opacity:.45}
     <div id="smsg" class="big"></div>
     <div id="scards" class="scroll" style="display:flex;flex-direction:column;gap:8px"></div>
     <div id="stri" class="scroll" style="display:flex;flex-direction:column;gap:6px"></div>
+  </section>
+
+  <section id="s-team" class="screen">
+    <div id="tmbar"><div id="tmname"></div><div id="tmtime"></div></div>
+    <div id="tmscore"></div>
+    <div id="tmbody"><div id="tmintro"></div><div id="csflash"></div><div id="tmgame" style="flex:1;display:flex;flex-direction:column"></div></div>
   </section>
 
   <button id="btn-end">⏹ Terminar</button>
@@ -280,7 +328,7 @@ const me = () => P(pid);
 const skinIdx = () => Math.max(0, S.players.findIndex(p => p.id === pid));
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const myMatch = () => S.tour && S.tour.matches.find(m => m.a === pid || m.b === pid);
-const GN = { botones: '🎯 Tocá lo tuyo', vaquero: '🤠 Duelo del vaquero', tira: '💪 Tira y afloja', globo: '🎈 Globo con preguntas', papa: '🥔 Papa caliente' };
+const GN = { botones: '🎯 Tocá lo tuyo', vaquero: '🤠 Duelo del vaquero', tira: '💪 Tira y afloja', globo: '🎈 Globo con preguntas', papa: '🥔 Papa caliente', conquista: '🎨 Conquista', codigo: '💣 Código secreto' };
 const RULES = {
   vaquero: 'Van a pasar colores. Tocá la pantalla SOLO cuando se ponga VERDE. Si tocás con otro color, quedás bloqueado un ratito. El primero en llegar a 3 gana.',
   tira: 'Tocá lo más rápido que puedas, en cualquier lado de la pantalla y con UN solo dedo, para empujar la marca hacia tu rival. Gana quien la lleve hasta el final.',
@@ -302,6 +350,8 @@ function renderMenu() {
   $('#rules').innerHTML =
     `<div><b>🎯 Tocá lo tuyo:</b> cuando aparezca <b>tu símbolo ${m ? m.symbol : ''}</b> en <b>cualquier celu</b>, tocalo: +1.</div>` +
     `<div>💣 Bomba en el celu de otro: tocala, le resta 1. Bomba en <b>tu celu</b>: arrastrala afuera de la pantalla.</div>` +
+    `<div><b>🎨 Conquista</b> (equipos): cada casillero tiene una bolita que cambia de color. Tocalo cuando la bolita sea del <b>color de tu equipo</b> y queda pintado tuyo. Los dorados ⭐ valen 5. Gana el equipo con más puntos.</div>` +
+    `<div><b>💣 Código secreto</b> (equipos): a uno del equipo le aparece un desafío y a otro las respuestas. El que lo ve le dice al otro qué tocar. Si le erran, la bomba vuelve a empezar. Gana el primer equipo que desactiva 3 bombas.</div>` +
     `<div><b>🥔 Papa caliente:</b> si la papa cae en <b>tu celu</b>, tocala y sale volando a otro. Cuando explota, quemadura 🔥 para el dueño de ese celu. Gana el que tenga menos.</div>`;
 }
 function renderEnd() {
@@ -418,7 +468,11 @@ function renderResults() {
     html += '<p style="margin-top:8px;font-weight:700">Tabla del campeonato</p>' + tot.map((p, i) => `<div class="rank" style="--c:${p.color}"><span class="pos">${i + 1}</span><span class="s">${p.symbol}</span><span class="n">${esc(p.name)}${p.id === pid ? ' (vos)' : ''}</span><span class="pt">${p.pts}</span></div>`).join('');
     if (!r.next) { const top = tot[0].pts, ws = tot.filter(p => p.pts === top); $('#rwin').innerHTML = (ws.length > 1 ? '🤝 Empate: ' : '🏆 Campeón: ') + ws.map(w => `${w.symbol} ${esc(w.name)}`).join(' y ') + '!'; }
     else $('#rwin').textContent = 'Siguiente: ' + r.nextName;
+  } else if (r.teams) {
+    const top = Math.max(...r.teams.map(t => t.score)), ws = r.teams.filter(t => t.score === top);
+    $('#rwin').innerHTML = ws.length > 1 ? '🤝 ¡Empate!' : `🏆 Ganó el equipo ${ws[0].emoji} ${ws[0].name}`;
   } else { const w = rows[0] && P(rows[0].id); $('#rwin').innerHTML = w ? `🏆 Ganó ${w.symbol} ${esc(w.name)}` : ''; }
+  if (r.teams) html = `<div style="display:flex;gap:6px;margin-bottom:6px">` + r.teams.map(t => `<div style="flex:1;background:${t.color};border-radius:12px;padding:8px;text-align:center;font-weight:900;color:#fff;text-shadow:0 1px 3px #0007">${t.emoji} ${t.name}<br><span style="font-size:26px">${t.score}</span></div>`).join('') + '</div>' + html;
   $('#rrows').innerHTML = html;
   const b1 = $('#btn-r1'), b2 = $('#btn-r2');
   if (!isOwner()) { b1.style.display = 'none'; b2.style.display = 'none'; $('#rwin').innerHTML += `<div class="owait">Esperando a ${esc(ownerName())}…</div>`; return; }
@@ -438,8 +492,10 @@ function route() {
   lastKey = key;
   if (sc !== 'duels') leaveDuel();
   if (sc !== 'papa' && prev === 'papa') clearPapa();
+  if (sc !== 'team' && prev && prev.startsWith('t:')) leaveTeam();
+  if (sc === 'team') key = 't:' + (S.team ? S.team.key : '');
   if (sc !== 'botones' && sc !== 'duels') $('#count').classList.remove('on');
-  $('#btn-end').classList.toggle('on', isOwner() && (sc === 'duels' || sc === 'papa' || (sc === 'botones' && S.phase !== 'ended')));
+  $('#btn-end').classList.toggle('on', isOwner() && (sc === 'duels' || sc === 'papa' || sc === 'team' || (sc === 'botones' && S.phase !== 'ended')));
   if (sc === 'menu') { renderMenu(); show('s-menu'); }
   else if (sc === 'botones') {
     if (S.phase === 'countdown' || S.phase === 'playing') { if (prev !== 'b:countdown' && prev !== 'b:playing') setupPlay(); show('s-play'); }
@@ -447,6 +503,7 @@ function route() {
   }
   else if (sc === 'duels') routeDuel();
   else if (sc === 'papa') { if (prev !== 'papa') setupPapa(); show('s-papa'); }
+  else if (sc === 'team') { if (prev !== key) setupTeam(); updateTeam(); show('s-team'); }
   else if (sc === 'results') { if (prev !== 'results') { sfx.end(); } renderResults(); show('s-results'); }
 }
 
@@ -600,6 +657,132 @@ $('#pfield').addEventListener('pointerdown', ev => {
   if (best != null) { const v = pots.get(best); v.el.style.left = getComputedStyle(v.el).left; v.el.style.top = getComputedStyle(v.el).top; api('/api/papa', { item: best }); }
 });
 
+// ---------- Juegos en equipo ----------
+let tv = null; // estado local del juego en equipo
+const myTeam = () => S.team ? S.team.teams.findIndex(t => t.members.includes(pid)) : -1;
+function leaveTeam() { if (tv) { clearInterval(tv.iv); tv = null; } $('#tmgame').innerHTML = ''; $('#csflash').className = ''; }
+function setupTeam() {
+  leaveTeam();
+  const T = S.team; if (!T) return;
+  const mi = myTeam(), mt = T.teams[mi];
+  tv = { key: T.key, mi, iv: null, cells: [], off: [], cs: T.cs ? T.cs.st.map(x => Object.assign({}, x)) : null, introShown: false };
+  $('#app').style.setProperty('--tc', mt ? mt.color : '#444');
+  $('#tmname').textContent = mt ? `${mt.emoji} Equipo ${mt.name}` : 'Mirando';
+  $('#tmtime').textContent = '';
+  if (T.key === 'conquista') buildCq(); else buildCs();
+}
+function teamScores(scores) {
+  const T = S.team; if (!T) return;
+  $('#tmscore').innerHTML = T.teams.map((t, i) => `<div class="ts ${i === tv.mi ? 'mine' : ''}" style="background:${t.color}"><span>${t.emoji} ${t.name}</span><span>${scores ? scores[i] : (T.key === 'codigo' ? csBombsTxt(i) : t.score)}</span></div>`).join('');
+}
+function updateTeam() {
+  const T = S.team; if (!T || !tv) return;
+  if (T.cs) tv.cs = T.cs.st.map(x => Object.assign({}, x));
+  const intro = $('#tmintro');
+  if (T.phase === 'teams') {
+    const mt = T.teams[tv.mi];
+    intro.innerHTML = mt ? `<div style="font-size:18px;color:#9aa6bf">${GN[T.key]}</div><div class="big" style="background:${mt.color}">Sos del equipo ${mt.emoji} ${mt.name.toUpperCase()}</div>` +
+      `<div class="mem">${mt.members.map(id => P(id)).filter(Boolean).map(p => `${p.symbol} ${esc(p.name)}`).join('<br>')}</div>` +
+      (mt.factor !== 1 ? `<div class="oth">Son uno menos: cada punto de ustedes vale ×${mt.factor}</div>` : '') +
+      `<div class="oth">${T.teams.filter((t, i) => i !== tv.mi).map(t => `${t.emoji} ${t.name}: ${t.members.map(id => P(id)).filter(Boolean).map(p => p.symbol + ' ' + esc(p.name)).join(', ')}`).join('<br>')}</div>`
+      : '<div class="big">Mirando el juego</div>';
+    intro.classList.add('on');
+    if (!tv.introShown) { tv.introShown = true; tone(520, .15, 'triangle', .15); vib(60); }
+  } else intro.classList.remove('on');
+  if (T.left) $('#tmtime').textContent = T.key === 'codigo' ? '' : T.left;
+  teamScores();
+  if (T.key === 'codigo') renderCs();
+}
+function onTeam(d) {
+  if (!tv || !S.team) return;
+  if (d.t === 'tick') { S.team.left = d.left; if (tv.key === 'conquista') { $('#tmtime').textContent = d.left; if (d.left <= 5 && d.left > 0) sfx.beep(); } return; }
+  if (tv.key === 'conquista') {
+    if (d.t === 'cell') {
+      if (d.ph === pid) { const c = tv.cells[d.i]; if (c) { c.style.background = S.team.teams[d.team].color; c.classList.toggle('v5', d.val > 1); c.classList.remove('gold'); } }
+      if (d.gold) { if (d.ph === pid) { sfx.ding && sfx.ding(); tone(880, .2, 'triangle', .18); } }
+      teamScores(d.scores);
+    } else if (d.t === 'gold') {
+      tv.cells.forEach(c => c.classList.remove('gold'));
+      if (d.ph === pid && tv.cells[d.i]) { tv.cells[d.i].classList.add('gold'); tone(990, .12, 'triangle', .15); setTimeout(() => tone(1320, .15, 'triangle', .15), 120); vib(40); }
+    }
+    return;
+  }
+  // código secreto
+  if (d.t === 'cs') { tv.cs[d.team] = Object.assign({}, d.st); tv.len = tv.len || {}; tv.len[d.team] = d.len; renderCs(); if (d.team === tv.mi && d.st.cur && (d.st.cur.caller === pid || d.st.cur.tapper === pid)) { vib(60); tone(660, .12, 'triangle', .15); } }
+  else if (d.t === 'csok') {
+    if (d.team === tv.mi) { if (d.defused) { csFlash('ok', `✅ ¡Bomba desactivada!<br>${d.bomb} de ${S.team.cs.bombs.length}`); sfx.go(); vib([60, 40, 60]); } else { tone(880, .1, 'triangle', .15); } }
+    if (d.defused) { tv.cs[d.team].bomb = d.bomb; tv.cs[d.team].step = 0; tv.cs[d.team].cur = null; } else tv.cs[d.team].step++;
+    renderCs();
+  } else if (d.t === 'csbad') {
+    if (d.team === tv.mi) { const b = P(d.by); csFlash('bad', `💥 ¡Bzzz!<br><span style="font-size:20px">${b ? b.symbol + ' ' + esc(b.name) + ' tocó mal' : ''}<br>La bomba vuelve a empezar</span>`); sfx.boom(); vib([200, 60, 200]); }
+    tv.cs[d.team].step = 0; tv.cs[d.team].cur = null; renderCs();
+  }
+}
+function csFlash(cls, html) { const f = $('#csflash'); f.className = 'on ' + cls; f.innerHTML = html; clearTimeout(tv.flashT); tv.flashT = setTimeout(() => { f.className = ''; }, 1300); }
+
+// --- Conquista ---
+function buildCq() {
+  const T = S.team, cq = T.cq, g = document.createElement('div'); g.id = 'cqg';
+  g.style.gridTemplateColumns = `repeat(${cq.cols},1fr)`; g.style.gridTemplateRows = `repeat(${cq.rows},1fr)`;
+  const mine = cq.board[pid] || [];
+  tv.cells = []; tv.off = []; tv.shown = [];
+  for (let i = 0; i < cq.cols * cq.rows; i++) {
+    const c = document.createElement('div'); c.className = 'cqc'; c.dataset.i = i; c.innerHTML = '<i></i>';
+    if (mine[i] >= 0) c.style.background = T.teams[mine[i]].color;
+    if (cq.gold && cq.gold.ph === pid && cq.gold.i === i) c.classList.add('gold');
+    g.appendChild(c); tv.cells.push(c); tv.off.push(Math.random() * 10000); tv.shown.push(-1);
+  }
+  $('#tmgame').appendChild(g);
+  const k = T.teams.length;
+  const paint = () => {
+    const T2 = S.team; if (!T2) return;
+    const left = T2.left || 60, per = left > 30 ? 900 : left > 10 ? 700 : 520, now = Date.now();
+    for (let i = 0; i < tv.cells.length; i++) {
+      const t = Math.floor((now + tv.off[i]) / per) % k;
+      if (t !== tv.shown[i]) { tv.shown[i] = t; tv.cells[i].firstChild.style.background = T2.teams[t].color; }
+    }
+  };
+  paint(); tv.iv = setInterval(paint, 40);
+  g.addEventListener('pointerdown', ev => {
+    ev.preventDefault(); unlock();
+    if (!S.team || S.team.phase !== 'playing') return;
+    const c = ev.target.closest('.cqc'); if (!c) return;
+    const i = Number(c.dataset.i), team = tv.shown[i];
+    c.style.background = S.team.teams[team].color; c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit');
+    tone(team === tv.mi ? 700 : 300, .06, 'square', .08); vib(15);
+    api('/api/cq', { i, team });
+  });
+}
+
+// --- Código secreto ---
+const csBombsTxt = i => { const st = tv && tv.cs && tv.cs[i]; return st ? `💣 ${st.bomb}/${S.team.cs.bombs.length}` : ''; };
+function buildCs() {
+  $('#tmgame').innerHTML = `<div id="cs"><div id="csprog"></div><div id="csdots"></div><div id="csmain"></div><div id="csriv"></div></div>`;
+  renderCs();
+}
+function renderCs() {
+  if (!tv || tv.key !== 'codigo' || !$('#csmain')) return;
+  const T = S.team, bombs = T.cs.bombs, st = tv.cs[tv.mi];
+  if (!st) { $('#csmain').innerHTML = '<div class="idle">Mirando el juego</div>'; return; }
+  const len = bombs[Math.min(st.bomb, bombs.length - 1)];
+  $('#csprog').textContent = st.done ? '¡Desactivaron todas!' : `💣 Bomba ${Math.min(st.bomb + 1, bombs.length)} de ${bombs.length} · Paso ${Math.min(st.step + 1, len)} de ${len}`;
+  $('#csdots').innerHTML = Array.from({ length: len }, (_, i) => `<b class="${i < st.step ? 'ok' : i === st.step ? 'cur' : ''}"></b>`).join('');
+  const cur = st.cur, main = $('#csmain');
+  const key = cur ? cur.caller + cur.tapper + cur.text : 'none' + st.step + st.bomb;
+  if (main.dataset.k !== key) {
+    main.dataset.k = key;
+    if (T.phase !== 'playing' || !cur) main.innerHTML = '<div class="idle">💣 Preparando la bomba…</div>';
+    else if (cur.caller === pid) { const t = P(cur.tapper); main.innerHTML = `<div class="who">🗣 Decile a ${t ? t.symbol + ' ' + esc(t.name).toUpperCase() : ''}:</div><div class="say">${esc(cur.text)}</div>`; }
+    else if (cur.tapper === pid) {
+      const c = P(cur.caller);
+      main.innerHTML = `<div class="who">👂 ¡Te toca! Escuchá a ${c ? c.symbol + ' ' + esc(c.name) : ''}</div><div id="csopts">${cur.opts.map((o, i) => `<button data-o="${i}">${esc(o)}</button>`).join('')}</div>`;
+      main.querySelectorAll('#csopts button').forEach(b => b.onclick = () => { unlock(); main.querySelectorAll('#csopts button').forEach(x => x.disabled = true); api('/api/cs', { opt: Number(b.dataset.o) }); });
+    } else { const c = P(cur.caller), t = P(cur.tapper); main.innerHTML = `<div class="idle">${c ? c.symbol + ' ' + esc(c.name) : ''} le dice a ${t ? t.symbol + ' ' + esc(t.name) : ''} qué tocar</div><div style="font-size:60px">🤫</div>`; }
+  }
+  $('#csriv').innerHTML = T.teams.map((t, i) => { const s2 = tv.cs[i]; if (!s2) return ''; let tot = 0, done = 0; bombs.forEach((b, j) => { tot += b; if (j < s2.bomb) done += b; }); done += s2.step; return `<div class="rv"><span>${t.emoji} ${t.name}</span><span class="bar"><i style="width:${Math.round(done / tot * 100)}%;background:${t.color}"></i></span><span>💣 ${s2.bomb}/${bombs.length}</span></div>`; }).join('');
+  teamScores();
+}
+
 // ---------- Conexión ----------
 function connect() {
   if (es) es.close();
@@ -620,6 +803,7 @@ function connect() {
   es.addEventListener('gone', e => onGone(JSON.parse(e.data)));
   es.addEventListener('duel', e => onDuel(JSON.parse(e.data)));
   es.addEventListener('papa', e => onPapa(JSON.parse(e.data)));
+  es.addEventListener('team', e => onTeam(JSON.parse(e.data)));
   es.onerror = () => { if (es.readyState === 2) { pid = ''; store.set('tlt_pid', ''); S.players = []; route(); } };
 }
 

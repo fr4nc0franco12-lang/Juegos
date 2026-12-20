@@ -1,0 +1,87 @@
+// Desafíos para "Código secreto".
+// Formato: [lo que ve el que DICE, respuesta correcta, opción falsa, opción falsa, opción falsa]
+// El que TOCA ve solo las 4 opciones mezcladas.
+// Además, el servidor inventa al momento cuentas, colores y series de números.
+module.exports = [
+  // Mezclas de colores
+  ['Mezcla: 🔴 Rojo + ⚪ Blanco', '🩷 Rosa', '🟣 Violeta', '🟠 Naranja', '🟤 Marrón'],
+  ['Mezcla: 🔵 Azul + 🟡 Amarillo', '🟢 Verde', '🟣 Violeta', '🟠 Naranja', '⚪ Celeste'],
+  ['Mezcla: 🔴 Rojo + 🟡 Amarillo', '🟠 Naranja', '🟢 Verde', '🟣 Violeta', '🩷 Rosa'],
+  ['Mezcla: 🔴 Rojo + 🔵 Azul', '🟣 Violeta', '🟢 Verde', '🟠 Naranja', '🟤 Marrón'],
+  ['Mezcla: ⚫ Negro + ⚪ Blanco', '🩶 Gris', '🟤 Marrón', '🟣 Violeta', '🩷 Rosa'],
+  ['Mezcla: 🔵 Azul + ⚪ Blanco', '🩵 Celeste', '🩶 Gris', '🟣 Violeta', '🟢 Verde'],
+
+  // Adivinanzas (la respuesta es un emoji)
+  ['Adivinanza: brilla en el cielo de día', '☀️', '🌙', '⭐', '☁️'],
+  ['Adivinanza: sale de noche y a veces está redonda', '🌙', '☀️', '🌈', '⚡'],
+  ['Adivinanza: sale después de la lluvia y tiene 7 colores', '🌈', '☀️', '⛅', '🌙'],
+  ['Adivinanza: hace "muuu" y da leche', '🐄', '🐑', '🐷', '🐔'],
+  ['Adivinanza: hace "oink" y le gusta el barro', '🐷', '🐄', '🐶', '🐸'],
+  ['Adivinanza: pone huevos y hace "cocoricó"', '🐔', '🦆', '🐦', '🐧'],
+  ['Adivinanza: es el rey de la selva', '🦁', '🐯', '🐘', '🐵'],
+  ['Adivinanza: tiene trompa larga', '🐘', '🦒', '🦏', '🐷'],
+  ['Adivinanza: tiene el cuello más largo', '🦒', '🐘', '🐪', '🦓'],
+  ['Adivinanza: tiene rayas blancas y negras', '🦓', '🐴', '🐄', '🐼'],
+  ['Adivinanza: es un pájaro que no vuela y vive en el hielo', '🐧', '🦆', '🦅', '🐔'],
+  ['Adivinanza: tiene 8 patas y teje una tela', '🕷️', '🐜', '🐝', '🦋'],
+  ['Adivinanza: hace miel', '🐝', '🦋', '🐞', '🐜'],
+  ['Adivinanza: salta y hace "croac"', '🐸', '🐰', '🦗', '🐊'],
+  ['Adivinanza: lleva su casa en la espalda', '🐢', '🦀', '🐌', '🦔'],
+  ['Adivinanza: fruta amarilla que comen los monos', '🍌', '🍋', '🍍', '🍐'],
+  ['Adivinanza: fruta roja con semillitas por fuera', '🍓', '🍒', '🍎', '🍉'],
+  ['Adivinanza: verde por fuera, roja por dentro, con semillas negras', '🍉', '🥝', '🍏', '🥑'],
+  ['Adivinanza: la comemos los viernes con muzzarella', '🍕', '🍔', '🌭', '🌮'],
+  ['Adivinanza: se derrite si hace calor y es de crema', '🍦', '🍰', '🍫', '🧊'],
+  ['Adivinanza: tiene agujas pero no cose, y marca la hora', '⏰', '🧭', '📏', '✂️'],
+  ['Adivinanza: tiene teclas y sirve para escribir en la compu', '⌨️', '🖱️', '🎹', '📱'],
+  ['Adivinanza: se usa cuando llueve', '☂️', '🧢', '🕶️', '🧤'],
+  ['Adivinanza: con ella se abre la puerta', '🔑', '🔨', '🔒', '✂️'],
+  ['Adivinanza: tiene 4 ruedas y lleva gente', '🚗', '🚲', '🛴', '✈️'],
+  ['Adivinanza: vuela, pero no es un pájaro', '✈️', '🚢', '🚂', '🚗'],
+  ['Adivinanza: se patea y entra en el arco', '⚽', '🏀', '🎾', '🏈'],
+  ['Adivinanza: tiene cuerdas y se toca con los dedos', '🎸', '🥁', '🎺', '🎹'],
+  ['Adivinanza: está hecho de nieve y tiene nariz de zanahoria', '⛄', '🎅', '🧊', '🐻‍❄️'],
+  ['Adivinanza: tiene velas y se sopla en el cumpleaños', '🎂', '🕯️', '🎈', '🎁'],
+
+  // Contrarios
+  ['Lo contrario de FRÍO', 'Caliente', 'Helado', 'Tibio', 'Mojado'],
+  ['Lo contrario de ALTO', 'Bajo', 'Largo', 'Grande', 'Flaco'],
+  ['Lo contrario de DÍA', 'Noche', 'Tarde', 'Sol', 'Mañana'],
+  ['Lo contrario de ABRIR', 'Cerrar', 'Romper', 'Entrar', 'Salir'],
+  ['Lo contrario de RÁPIDO', 'Lento', 'Quieto', 'Corto', 'Pesado'],
+  ['Lo contrario de LLENO', 'Vacío', 'Medio', 'Pesado', 'Abierto'],
+  ['Lo contrario de ARRIBA', 'Abajo', 'Adentro', 'Atrás', 'Al lado'],
+  ['Lo contrario de GANAR', 'Perder', 'Empatar', 'Jugar', 'Correr'],
+  ['Lo contrario de LIMPIO', 'Sucio', 'Mojado', 'Roto', 'Viejo'],
+  ['Lo contrario de NUEVO', 'Viejo', 'Usado', 'Roto', 'Feo'],
+
+  // Cuántos
+  ['¿Cuántas patas tiene una araña?', '8', '6', '4', '10'],
+  ['¿Cuántas patas tiene un perro?', '4', '2', '6', '8'],
+  ['¿Cuántos días tiene una semana?', '7', '5', '6', '10'],
+  ['¿Cuántos meses tiene un año?', '12', '10', '11', '13'],
+  ['¿Cuántos dedos hay en dos manos?', '10', '8', '12', '5'],
+  ['¿Cuántos lados tiene un triángulo?', '3', '4', '5', '6'],
+  ['¿Cuántos lados tiene un cuadrado?', '4', '3', '5', '6'],
+  ['¿Cuántas ruedas tiene una bici?', '2', '3', '4', '1'],
+  ['¿Cuántos minutos tiene una hora?', '60', '100', '30', '24'],
+  ['¿Cuántas horas tiene un día?', '24', '12', '60', '20'],
+  ['¿Cuántos jugadores tiene un equipo de fútbol en la cancha?', '11', '10', '9', '12'],
+
+  // Letras, palabras y otras
+  ['¿Qué letra viene después de la D?', 'E', 'C', 'F', 'B'],
+  ['¿Qué letra viene antes de la M?', 'L', 'N', 'K', 'O'],
+  ['La primera letra de "PIZZA"', 'P', 'Z', 'I', 'A'],
+  ['La última letra de "CASA"', 'A', 'S', 'C', 'E'],
+  ['¿Qué día viene después del lunes?', 'Martes', 'Domingo', 'Miércoles', 'Jueves'],
+  ['¿Qué mes viene después de diciembre?', 'Enero', 'Noviembre', 'Febrero', 'Marzo'],
+  ['¿En qué estación hace más calor?', 'Verano', 'Invierno', 'Otoño', 'Primavera'],
+  ['¿De qué color es el cielo de día sin nubes?', '🔵 Azul', '⚪ Blanco', '🟢 Verde', '🟡 Amarillo'],
+  ['¿De qué color es la nieve?', '⚪ Blanco', '🔵 Azul', '🩶 Gris', '🟡 Amarillo'],
+  ['¿De qué color es una frutilla?', '🔴 Rojo', '🟢 Verde', '🟣 Violeta', '🟠 Naranja'],
+  ['¿De qué color es el pasto?', '🟢 Verde', '🟡 Amarillo', '🔵 Azul', '🟤 Marrón'],
+  ['Colores de la bandera argentina', '🩵⚪🩵', '🔴⚪🔴', '🔵🟡🔵', '🟢⚪🔴'],
+  ['¿Qué número es el doble de 6?', '12', '8', '10', '16'],
+  ['¿Qué número es la mitad de 10?', '5', '2', '4', '20'],
+  ['¿Qué figura no tiene esquinas?', '⚪ Círculo', '🔺 Triángulo', '🟥 Cuadrado', '⭐ Estrella']
+];
