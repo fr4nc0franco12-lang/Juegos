@@ -341,7 +341,8 @@ button:disabled{opacity:.5}
 #arcpanel .bt.r{background:#ff3b3b}#arcpanel .bt.y{background:#ffd23f}#arcpanel .bt.b{background:#2f7bff}
 #arcpanel span{margin-left:auto;font-family:PxT;font-size:10px;color:#ffd23f;animation:pxblink 1s steps(2) infinite}
 #s-team.arc #cqg{padding-bottom:10px}
-.cqc .dry{position:absolute;left:6px;right:6px;bottom:5px;height:5px;background:#fff;opacity:.85;transform-origin:left;transform:scaleX(0);border:1px solid #0d0f14}
+.cqc.own i{visibility:hidden}
+.cqc{position:relative}
 </style>
 </head>
 <body>
@@ -637,7 +638,7 @@ function renderMenu() {
   $('#rules').innerHTML =
     `<div>${icon('target')} <b>Tocá lo tuyo:</b> cuando aparezca <b>tu símbolo ${m ? m.symbol : ''}</b> en <b>cualquier celu</b>, tocalo: +1.</div>` +
     `<div>${icon('bomb')} Bomba en el celu de otro: tocala, le resta 1. Bomba en <b>tu celu</b>: arrastrala afuera de la pantalla.</div>` +
-    `<div>${icon('grid')} <b>Conquista</b> (equipos): cada casillero tiene una bolita que cambia de color. Tocalo cuando la bolita sea del <b>color de tu equipo</b> y queda pintado tuyo. La pintura <b>se seca</b> en unos segundos: hay que repintar. Cada segundo, cada casillero tuyo suma un punto (los dorados ${icon('star')}, 5). Gana el equipo que domina más tiempo.</div>` +
+    `<div>${icon('grid')} <b>Conquista</b> (equipos): cada casillero tiene una bolita que cambia de color. 9 casilleros por celu. Si está <b>gris</b>, la bolita cambia de color: tocalo cuando sea del <b>color de tu equipo</b> (+3). Si ya está pintado, al tocarlo <b>gira</b> al otro color (+1). Los dorados ${icon('star')} dan +8. Al final, cada casillero tuyo suma +2.</div>` +
     `<div>${icon('bomb')} <b>Código secreto</b> (equipos): a uno del equipo le aparece un desafío y a otro las respuestas. El que lo ve le dice al otro qué tocar. Si le erran, la bomba vuelve a empezar. Gana el primer equipo que desactiva 3 bombas.</div>` +
     `<div>${icon('potato')} <b>Papa caliente:</b> si la papa cae en <b>tu celu</b>, tocala y sale volando a otro. Cuando explota, quemadura ${icon('fire')} para el dueño de ese celu. Gana el que tenga menos.</div>`;
 }
@@ -987,15 +988,17 @@ function onTeam(d) {
   if (tv.key === 'conquista') {
     if (d.t === 'cell') {
       if (d.ph === pid) { const c = tv.cells[d.i]; if (c) {
-        c.classList.toggle('v5', d.val > 1); c.classList.remove('gold');
-        const bar = c.querySelector('.dry'); bar.getAnimations().forEach(a => a.cancel()); c.getAnimations().forEach(a => a.cancel());
-        if (d.team < 0) { c.style.background = ''; tone(220, .05, 'square', .04); }
-        else {
-          c.style.background = S.team.teams[d.team].color;
-          bar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: d.dry || 8000, easing: 'linear', fill: 'forwards' });
-          c.animate([{ opacity: 1 }, { opacity: .45 }, { opacity: 1 }], { duration: 300, iterations: 8, delay: (d.dry || 8000) - 2400, easing: 'steps(2)' });
-        }
+        const wasOwn = c.dataset.t !== undefined && c.dataset.t !== '' && Number(c.dataset.t) !== d.team;
+        c.dataset.t = d.team; c.classList.add('own'); c.classList.remove('gold');
+        const col = S.team.teams[d.team].color;
+        if (wasOwn) { // gira y cambia de color a la mitad
+          c.animate([{ transform: 'rotateY(0)' }, { transform: 'rotateY(90deg)' }], { duration: 120, easing: 'ease-in' }).onfinish = () => { c.style.background = col; c.animate([{ transform: 'rotateY(-90deg)' }, { transform: 'rotateY(0)' }], { duration: 160, easing: 'ease-out' }); };
+          tone(d.team === tv.mi ? 600 : 260, .08, 'square', .08, 0, d.team === tv.mi ? 900 : 180);
+        } else c.style.background = col;
+        const f = document.createElement('div'); f.className = 'float'; f.textContent = '+' + d.pts;
+        f.style.cssText = `left:0;right:0;text-align:center;top:30%;font-size:22px;color:#fff;text-shadow:3px 3px 0 #000,-2px -2px 0 #000;z-index:4;pointer-events:none`; c.appendChild(f); setTimeout(() => f.remove(), 800);
       } }
+      teamScores(d.scores);
       if (d.gold) { if (d.ph === pid) { sfx.ding(0); } }
     } else if (d.t === 'gold') {
       tv.cells.forEach(c => c.classList.remove('gold'));
@@ -1025,8 +1028,8 @@ function buildCq() {
   const mine = cq.board[pid] || [];
   tv.cells = []; tv.off = []; tv.shown = []; tv.prev = []; tv.chg = [];
   for (let i = 0; i < cq.n; i++) {
-    const c = document.createElement('div'); c.className = 'cqc'; c.dataset.i = i; c.innerHTML = '<i></i><b class="dry"></b>';
-    if (mine[i] >= 0) c.style.background = T.teams[mine[i]].color;
+    const c = document.createElement('div'); c.className = 'cqc'; c.dataset.i = i; c.innerHTML = '<i></i>';
+    if (mine[i] >= 0) { c.style.background = T.teams[mine[i]].color; c.classList.add('own'); c.dataset.t = mine[i]; }
     if (cq.gold && cq.gold.ph === pid && cq.gold.i === i) c.classList.add('gold');
     g.appendChild(c); tv.cells.push(c); tv.off.push(Math.random() * 10000); tv.shown.push(-1); tv.prev.push(-1); tv.chg.push(0);
   }
@@ -1046,8 +1049,10 @@ function buildCq() {
     ev.preventDefault(); unlock();
     if (!S.team || S.team.phase !== 'playing') return;
     const c = ev.target.closest('.cqc'); if (!c) return;
-    const i = Number(c.dataset.i), team = (Date.now() - tv.chg[i] < 250 && tv.prev[i] >= 0) ? tv.prev[i] : tv.shown[i];
-    c.style.background = S.team.teams[team].color; c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit');
+    const i = Number(c.dataset.i);
+    if (c.classList.contains('own')) { api('/api/cq', { i }); vib(15); return; } // pintado: gira (lo confirma el servidor)
+    const team = (Date.now() - tv.chg[i] < 250 && tv.prev[i] >= 0) ? tv.prev[i] : tv.shown[i];
+    c.style.background = S.team.teams[team].color; c.classList.add('own'); c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit');
     tone(team === tv.mi ? 700 : 300, .06, 'square', .08); vib(15);
     api('/api/cq', { i, team });
   });

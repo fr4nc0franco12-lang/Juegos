@@ -41,11 +41,12 @@ const CFG = {
   // Juegos en equipo (mínimo 4 jugadores)
   teamShowMs: 5000,     // cuánto se muestra "Sos del equipo…" antes de arrancar
   cqSeconds: Number(process.env.CQ_SECONDS) || 60, // Conquista: duración
-  cqTotal: 40,          // casilleros en total, repartidos entre los celus (entre 4 y 12 por celu)
-  cqDryMs: 8000,        // a los cuántos ms se seca la pintura y el casillero vuelve a gris
+  cqGray: 3,            // puntos por pintar un casillero gris
+  cqFlip: 1,            // puntos por dar vuelta un casillero del otro equipo
+  cqOwn: 2,             // al final, puntos por cada casillero que tiene el equipo
   cqGoldEveryMs: 7000,  // cada cuánto aparece un casillero dorado
   cqGoldMs: 5000,       // cuánto dura dorado
-  cqGoldValue: 5,       // puntos por segundo de un casillero conquistado cuando estaba dorado
+  cqGoldValue: 8,       // puntos por pintar un casillero gris mientras está dorado
   csBombs: [4, 5, 6],   // Código secreto: pasos de cada bomba (gana quien desactiva todas)
   csMaxSeconds: 240,    // si nadie termina, gana quien llegó más lejos
   csWrongLockMs: 1200   // después de un error, la bomba nueva tarda esto en aparecer
@@ -358,7 +359,7 @@ function teamPub() {
   if (!TS.key) return null;
   const o = { key: TS.key, phase: TS.phase, left: TS.endsAt ? Math.max(0, Math.round((TS.endsAt - Date.now()) / 1000)) : 0,
     teams: TS.teams.map(t => ({ name: t.name, color: t.color, emoji: t.emoji, members: t.members, factor: t.factor, score: t.score })) };
-  if (TS.cq) o.cq = { cols: TS.cq.cols, rows: TS.cq.rows, n: TS.cq.n, board: TS.cq.board, gold: TS.cq.gold, dry: CFG.cqDryMs };
+  if (TS.cq) o.cq = { cols: 3, rows: 3, n: 9, board: TS.cq.board, gold: TS.cq.gold };
   if (TS.cs) o.cs = { bombs: CFG.csBombs, st: TS.cs.st.map(csPub) };
   return o;
 }
@@ -368,7 +369,7 @@ function clearTeam() {
 }
 function makeTeams() {
   const ids = shuffle(online().map(p => p.id));
-  const k = ids.length === 9 ? 3 : 2;
+  const k = ids.length === 9 && TS.key !== 'conquista' ? 3 : 2;
   const teams = TEAMS.slice(0, k).map(t => Object.assign({}, t, { members: [], score: 0, factor: 1 }));
   ids.forEach((id, i) => teams[i % k].members.push(id));
   const big = Math.max(...teams.map(t => t.members.length));
@@ -416,38 +417,32 @@ function finishTeam(detailFn) {
 }
 
 // ---------------- CONQUISTA ----------------
-// Hay unos 40 casilleros repartidos entre todos los celus. Cada casillero tiene una
-// bolita que cambia de color; al tocarlo queda del color que mostraba la bolita.
-// La pintura se seca: a los pocos segundos vuelve a gris. Cada segundo, cada
-// casillero pintado le da puntos a su equipo: gana el que domina más tiempo.
+// 9 casilleros por celu, siempre 2 equipos. Casillero gris: la bolita alterna los
+// dos colores y al tocarlo queda del color que mostraba (vale cqGray puntos).
+// Casillero pintado: al tocarlo gira y pasa al otro color (vale cqFlip puntos).
+// Al final, cada casillero que tenga el equipo suma cqOwn puntos más.
 function cqSetup() {
   const ids = TS.teams.flatMap(t => t.members);
-  const n = Math.max(4, Math.min(12, Math.round(CFG.cqTotal / ids.length)));
-  const cols = n <= 4 ? 2 : n <= 9 ? 3 : 4;
-  TS.cq = { n, cols, rows: Math.ceil(n / cols), board: {}, vals: {}, at: {}, gold: null };
-  for (const id of ids) { TS.cq.board[id] = Array(n).fill(-1); TS.cq.vals[id] = Array(n).fill(1); TS.cq.at[id] = Array(n).fill(0); }
+  TS.cq = { n: 9, cols: 3, rows: 3, board: {}, vals: {}, gold: null };
+  for (const id of ids) { TS.cq.board[id] = Array(9).fill(-1); TS.cq.vals[id] = Array(9).fill(1); }
 }
 const cqScores = () => TS.teams.map(t => Math.round(t.score));
 function cqStart() {
   TS.teams.forEach(t => { t.score = 0; t.raw = 0; });
   TS.endsAt = Date.now() + CFG.cqSeconds * 1000;
-  TS.t.tick = setInterval(() => {
-    for (const id in TS.cq.board) TS.cq.board[id].forEach((t, i) => { if (t >= 0) { const v = TS.cq.vals[id][i]; TS.teams[t].raw += v; TS.teams[t].score += v * TS.teams[t].factor; } });
-    teamEvt('tick', { left: Math.max(0, Math.round((TS.endsAt - Date.now()) / 1000)), scores: cqScores() });
-  }, 1000);
-  TS.t.dry = setInterval(() => { // la pintura se seca
-    const now = Date.now();
-    for (const id in TS.cq.board) TS.cq.board[id].forEach((t, i) => {
-      if (t >= 0 && now - TS.cq.at[id][i] >= CFG.cqDryMs) { TS.cq.board[id][i] = -1; TS.cq.vals[id][i] = 1; teamEvt('cell', { ph: id, i, team: -1, val: 1 }); }
-    });
-  }, 200);
-  TS.t.end = setTimeout(() => finishTeam(t => `${Math.round(t.score)} puntos` + (t.factor !== 1 ? ` (×${t.factor} por ser menos)` : '')), CFG.cqSeconds * 1000);
+  TS.t.tick = setInterval(() => teamEvt('tick', { left: Math.max(0, Math.round((TS.endsAt - Date.now()) / 1000)), scores: cqScores() }), 1000);
+  TS.t.end = setTimeout(() => {
+    for (const id in TS.cq.board) TS.cq.board[id].forEach(t => { if (t >= 0) { TS.teams[t].raw++; TS.teams[t].score += CFG.cqOwn * TS.teams[t].factor; } });
+    TS.teams.forEach(t => { t.score = Math.round(t.score); });
+    finishTeam(t => `${t.score} puntos · ${t.raw} casilleros al final` + (t.factor !== 1 ? ` (×${t.factor})` : ''));
+  }, CFG.cqSeconds * 1000);
   TS.t.gold = setInterval(cqGold, FAST ? 1500 : CFG.cqGoldEveryMs);
 }
-function cqGold() {
-  const phones = Object.keys(TS.cq.board).filter(id => { const p = players.get(id); return p && p.clients.size; });
-  if (!phones.length) return;
-  const ph = phones[Math.floor(Math.random() * phones.length)], i = Math.floor(Math.random() * TS.cq.n);
+function cqGold() { // un casillero GRIS se pone dorado un rato
+  const opts = [];
+  for (const id in TS.cq.board) { const p = players.get(id); if (p && p.clients.size) TS.cq.board[id].forEach((t, i) => { if (t < 0) opts.push([id, i]); }); }
+  if (!opts.length) return;
+  const [ph, i] = opts[Math.floor(Math.random() * opts.length)];
   TS.cq.gold = { ph, i, until: Date.now() + CFG.cqGoldMs };
   teamEvt('gold', { ph, i, ms: CFG.cqGoldMs });
   clearTimeout(TS.t.goldOff);
@@ -455,13 +450,18 @@ function cqGold() {
 }
 function cqTap(pid, body) {
   if (!TS.cq || TS.phase !== 'playing') return false;
-  const i = Number(body.i), team = Number(body.team), b = TS.cq.board[pid];
-  if (!b || !(i >= 0 && i < b.length) || !(team >= 0 && team < TS.teams.length)) return false;
-  const g = TS.cq.gold, isGold = g && g.ph === pid && g.i === i;
-  if (b[i] !== team && !isGold) TS.cq.vals[pid][i] = 1;
-  b[i] = team; TS.cq.at[pid][i] = Date.now(); // repintar del mismo color renueva la pintura
-  if (isGold) { TS.cq.vals[pid][i] = CFG.cqGoldValue; TS.cq.gold = null; clearTimeout(TS.t.goldOff); }
-  teamEvt('cell', { ph: pid, i, team, val: TS.cq.vals[pid][i], gold: !!isGold, dry: CFG.cqDryMs });
+  const i = Number(body.i), b = TS.cq.board[pid];
+  if (!b || !(i >= 0 && i < b.length)) return false;
+  let team, pts;
+  if (b[i] < 0) { // gris: queda del color que mostraba la bolita
+    team = Number(body.team); if (!(team === 0 || team === 1)) return false;
+    const g = TS.cq.gold, isGold = g && g.ph === pid && g.i === i;
+    pts = isGold ? CFG.cqGoldValue : CFG.cqGray;
+    if (isGold) { TS.cq.gold = null; clearTimeout(TS.t.goldOff); }
+  } else { team = 1 - b[i]; pts = CFG.cqFlip; } // pintado: gira al otro color
+  b[i] = team;
+  TS.teams[team].score += pts * TS.teams[team].factor;
+  teamEvt('cell', { ph: pid, i, team, pts, scores: cqScores() });
   return true;
 }
 
@@ -610,8 +610,9 @@ setInterval(() => {
     }
     if (S.scene === 'team' && TS.key === 'conquista' && TS.phase === 'playing' && Math.random() < 0.55) {
       const ti = teamOf(p.id); if (ti < 0) continue;
-      const team = Math.random() < 0.72 ? ti : (ti + 1) % TS.teams.length;
-      cqTap(p.id, { i: Math.floor(Math.random() * TS.cq.n), team });
+      const i = Math.floor(Math.random() * 9), cur = TS.cq.board[p.id][i];
+      if (cur === ti) continue; // un bot no da vuelta los suyos
+      cqTap(p.id, { i, team: Math.random() < 0.7 ? ti : 1 - ti });
     }
   }
 }, 280);
