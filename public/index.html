@@ -326,6 +326,22 @@ button:disabled{opacity:.5}
 .cqc.gold{box-shadow:0 0 0 4px #ffd400,0 0 18px #ffd400}
 .cqc.gold::after,.cqc.v5::before{content:"";position:absolute;width:20px;height:20px;background:var(--i-star) center/contain no-repeat;image-rendering:pixelated}
 .cqc.gold::after{top:3px;right:3px}.cqc.v5::before{top:3px;left:3px;width:16px;height:16px}
+/* ===== Conquista: gabinete de arcade ===== */
+#s-team.arc{background:linear-gradient(90deg,#2a0f45 0 10px,#4a1c78 10px 14px,#0b0716 14px calc(100% - 14px),#4a1c78 calc(100% - 14px) calc(100% - 10px),#2a0f45 calc(100% - 10px))}
+#s-team.arc #tmbar{margin:0 14px}#s-team.arc #tmscore{margin:0 14px}
+#s-team.arc #tmgame{position:relative;margin:0 14px}
+#arcmarq{flex:0 0 auto;margin:4px 4px 0;padding:6px 0;text-align:center;background:#000;border:3px solid #0d0f14;box-shadow:inset 0 0 0 3px #ffd23f,0 0 14px #ff3bd480;position:relative}
+#arcmarq span{font-family:PxT;font-size:14px;color:#fff;text-shadow:0 0 6px #ff3bd4,0 0 12px #ff3bd4,2px 2px 0 #7a1070;animation:neon 1.6s steps(2) infinite}
+@keyframes neon{50%{text-shadow:0 0 6px #3bd4ff,0 0 14px #3bd4ff,2px 2px 0 #10507a}}
+#s-team.arc #cqg{margin:6px 4px 0;padding:10px;border:6px solid #050308;border-radius:18px;background:#0e1420 repeating-linear-gradient(#0000 0 3px,#0000 3px 4px);box-shadow:inset 0 0 0 3px #2b2f3a,inset 0 0 40px #000c,0 0 0 3px #4a1c78;position:relative}
+#s-team.arc #cqg::after{content:"";position:absolute;inset:0;border-radius:12px;pointer-events:none;background:repeating-linear-gradient(#0000 0 2px,#00000038 2px 4px),radial-gradient(ellipse at center,#0000 60%,#0008);z-index:3}
+#arcpanel{flex:0 0 auto;height:44px;margin:6px 0 50px;display:flex;align-items:center;gap:12px;padding:0 14px;background:linear-gradient(#5a2590,#3a1563);border:3px solid #0d0f14;box-shadow:inset 0 3px 0 #ffffff30}
+#arcpanel .joy{width:14px;height:14px;background:#e33;border:3px solid #0d0f14;border-radius:50%;box-shadow:0 10px 0 -3px #222,0 6px 0 -4px #0d0f14}
+#arcpanel .bt{width:16px;height:16px;border-radius:50%;border:3px solid #0d0f14;box-shadow:inset -3px -3px 0 #0005}
+#arcpanel .bt.r{background:#ff3b3b}#arcpanel .bt.y{background:#ffd23f}#arcpanel .bt.b{background:#2f7bff}
+#arcpanel span{margin-left:auto;font-family:PxT;font-size:10px;color:#ffd23f;animation:pxblink 1s steps(2) infinite}
+#s-team.arc #cqg{padding-bottom:10px}
+.cqc .dry{position:absolute;left:6px;right:6px;bottom:5px;height:5px;background:#fff;opacity:.85;transform-origin:left;transform:scaleX(0);border:1px solid #0d0f14}
 </style>
 </head>
 <body>
@@ -621,7 +637,7 @@ function renderMenu() {
   $('#rules').innerHTML =
     `<div>${icon('target')} <b>Tocá lo tuyo:</b> cuando aparezca <b>tu símbolo ${m ? m.symbol : ''}</b> en <b>cualquier celu</b>, tocalo: +1.</div>` +
     `<div>${icon('bomb')} Bomba en el celu de otro: tocala, le resta 1. Bomba en <b>tu celu</b>: arrastrala afuera de la pantalla.</div>` +
-    `<div>${icon('grid')} <b>Conquista</b> (equipos): cada casillero tiene una bolita que cambia de color. Tocalo cuando la bolita sea del <b>color de tu equipo</b> y queda pintado tuyo. Los dorados ${icon('star')} valen 5. Gana el equipo con más puntos.</div>` +
+    `<div>${icon('grid')} <b>Conquista</b> (equipos): cada casillero tiene una bolita que cambia de color. Tocalo cuando la bolita sea del <b>color de tu equipo</b> y queda pintado tuyo. La pintura <b>se seca</b> en unos segundos: hay que repintar. Cada segundo, cada casillero tuyo suma un punto (los dorados ${icon('star')}, 5). Gana el equipo que domina más tiempo.</div>` +
     `<div>${icon('bomb')} <b>Código secreto</b> (equipos): a uno del equipo le aparece un desafío y a otro las respuestas. El que lo ve le dice al otro qué tocar. Si le erran, la bomba vuelve a empezar. Gana el primer equipo que desactiva 3 bombas.</div>` +
     `<div>${icon('potato')} <b>Papa caliente:</b> si la papa cae en <b>tu celu</b>, tocala y sale volando a otro. Cuando explota, quemadura ${icon('fire')} para el dueño de ese celu. Gana el que tenga menos.</div>`;
 }
@@ -931,7 +947,7 @@ $('#pfield').addEventListener('pointerdown', ev => {
 // ---------- Juegos en equipo ----------
 let tv = null; // estado local del juego en equipo
 const myTeam = () => S.team ? S.team.teams.findIndex(t => t.members.includes(pid)) : -1;
-function leaveTeam() { if (cv) clearInterval(cv.typeT); cv = null; $('#s-team').classList.remove('px'); if (tv) { clearInterval(tv.iv); clearInterval(tv.tick); clearInterval(tv.fx); tv = null; } $('#tmgame').innerHTML = ''; $('#csflash').className = ''; }
+function leaveTeam() { $('#s-team').classList.remove('arc'); if (cv) clearInterval(cv.typeT); cv = null; $('#s-team').classList.remove('px'); if (tv) { clearInterval(tv.iv); clearInterval(tv.tick); clearInterval(tv.fx); tv = null; } $('#tmgame').innerHTML = ''; $('#csflash').className = ''; }
 function setupTeam() {
   leaveTeam();
   $('#s-team').classList.add('px');
@@ -967,12 +983,20 @@ function updateTeam() {
 }
 function onTeam(d) {
   if (!tv || !S.team) return;
-  if (d.t === 'tick') { S.team.left = d.left; if (tv.key === 'conquista') { $('#tmtime').textContent = d.left; if (d.left <= 5 && d.left > 0) sfx.beep(); } return; }
+  if (d.t === 'tick') { S.team.left = d.left; if (tv.key === 'conquista') { $('#tmtime').textContent = d.left; if (d.left <= 5 && d.left > 0) sfx.beep(); if (d.scores) teamScores(d.scores); } return; }
   if (tv.key === 'conquista') {
     if (d.t === 'cell') {
-      if (d.ph === pid) { const c = tv.cells[d.i]; if (c) { c.style.background = S.team.teams[d.team].color; c.classList.toggle('v5', d.val > 1); c.classList.remove('gold'); } }
-      if (d.gold) { if (d.ph === pid) { sfx.ding && sfx.ding(); tone(880, .2, 'triangle', .18); } }
-      teamScores(d.scores);
+      if (d.ph === pid) { const c = tv.cells[d.i]; if (c) {
+        c.classList.toggle('v5', d.val > 1); c.classList.remove('gold');
+        const bar = c.querySelector('.dry'); bar.getAnimations().forEach(a => a.cancel()); c.getAnimations().forEach(a => a.cancel());
+        if (d.team < 0) { c.style.background = ''; tone(220, .05, 'square', .04); }
+        else {
+          c.style.background = S.team.teams[d.team].color;
+          bar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: d.dry || 8000, easing: 'linear', fill: 'forwards' });
+          c.animate([{ opacity: 1 }, { opacity: .45 }, { opacity: 1 }], { duration: 300, iterations: 8, delay: (d.dry || 8000) - 2400, easing: 'steps(2)' });
+        }
+      } }
+      if (d.gold) { if (d.ph === pid) { sfx.ding(0); } }
     } else if (d.t === 'gold') {
       tv.cells.forEach(c => c.classList.remove('gold'));
       if (d.ph === pid && tv.cells[d.i]) { tv.cells[d.i].classList.add('gold'); tone(990, .12, 'triangle', .15); setTimeout(() => tone(1320, .15, 'triangle', .15), 120); vib(40); }
@@ -995,16 +1019,19 @@ function csFlash(cls, html) { const f = $('#csflash'); f.className = 'on ' + cls
 // --- Conquista ---
 function buildCq() {
   const T = S.team, cq = T.cq, g = document.createElement('div'); g.id = 'cqg';
+  $('#s-team').classList.add('arc');
+  $('#tmgame').insertAdjacentHTML('beforeend', `<div id="arcmarq"><span>★ CONQUISTA ★</span></div>`);
   g.style.gridTemplateColumns = `repeat(${cq.cols},1fr)`; g.style.gridTemplateRows = `repeat(${cq.rows},1fr)`;
   const mine = cq.board[pid] || [];
   tv.cells = []; tv.off = []; tv.shown = []; tv.prev = []; tv.chg = [];
-  for (let i = 0; i < cq.cols * cq.rows; i++) {
-    const c = document.createElement('div'); c.className = 'cqc'; c.dataset.i = i; c.innerHTML = '<i></i>';
+  for (let i = 0; i < cq.n; i++) {
+    const c = document.createElement('div'); c.className = 'cqc'; c.dataset.i = i; c.innerHTML = '<i></i><b class="dry"></b>';
     if (mine[i] >= 0) c.style.background = T.teams[mine[i]].color;
     if (cq.gold && cq.gold.ph === pid && cq.gold.i === i) c.classList.add('gold');
     g.appendChild(c); tv.cells.push(c); tv.off.push(Math.random() * 10000); tv.shown.push(-1); tv.prev.push(-1); tv.chg.push(0);
   }
   $('#tmgame').appendChild(g);
+  $('#tmgame').insertAdjacentHTML('beforeend', `<div id="arcpanel"><i class="joy"></i><i class="bt r"></i><i class="bt y"></i><i class="bt b"></i><span>1P · 2P</span></div>`);
   const k = T.teams.length;
   const paint = () => {
     const T2 = S.team; if (!T2) return;
