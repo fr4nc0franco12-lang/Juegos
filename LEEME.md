@@ -51,3 +51,7 @@ Al principio de `server.js` hay un bloque `CFG` para cambiar la duración de la 
 
 ## Nota de diseño
 Como los celus están en la mesa, el juego no sabe **quién** toca. Por eso el punto va al dueño del **símbolo** tocado, y la bomba le resta al dueño del **celu** donde aparece.
+
+## Probar solo
+- **Bots 🤖**: en el menú, el dueño tiene "🤖 + Bot" (y "Sacar bots"). Los bots juegan todos los juegos solos. En Código secreto, si un bot tiene que decirte algo, te aparece escrito.
+- **Varias pestañas**: agregá `?j=2`, `?j=3`… al final de la dirección y cada pestaña es un jugador distinto (ej: `https://juegos-b3ia.onrender.com/?j=2`).

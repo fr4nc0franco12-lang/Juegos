@@ -76,12 +76,12 @@ const game = { phase: 'idle', left: 0, endsAt: 0, bag: [], lastPhone: null, next
 const pg = { phase: 'idle', left: 0, endsAt: 0, startAt: 0, t: {}, pots: new Map(), next: 1, burns: new Map(), hold: new Map() };
 const S = { scene: 'menu', mode: 'single', key: null, qi: 0, total: new Map(), tour: null, results: null, history: new Set(), nextMatch: 1 };
 
-const pub = p => ({ id: p.id, name: p.name, color: p.skin.color, symbol: p.skin.symbol, score: p.score, pts: S.total.get(p.id) || 0, connected: p.clients.size > 0 });
+const pub = p => ({ id: p.id, name: p.name, color: p.skin.color, symbol: p.skin.symbol, score: p.score, pts: S.total.get(p.id) || 0, connected: p.clients.size > 0, bot: !!p.bot });
 const rnd = (a, b) => a + Math.random() * (b - a);
 const lerp = (a, b, t) => a + (b - a) * t;
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // Dueño de la partida: el primero que entró (si su celu se desconecta, pasa al siguiente conectado).
-const ownerId = () => { const list = [...players.values()]; const o = list.find(p => p.clients.size) || list[0]; return o ? o.id : null; };
+const ownerId = () => { const list = [...players.values()].filter(p => !p.bot); const o = list.find(p => p.clients.size) || list[0]; return o ? o.id : null; };
 const online = () => [...players.values()].filter(p => p.clients.size);
 
 function tourPub() {
@@ -547,6 +547,67 @@ function teamCheckOffline() {
 }
 
 // =====================================================================
+//  BOTS DE PRUEBA 🤖 (para probar solo). Los agrega el dueño desde el menú.
+//  Escuchan los mismos mensajes que un celu y responden como un jugador.
+// =====================================================================
+const botLater = (fn, a, b) => setTimeout(() => { try { fn(); } catch (e) { console.error('BOT', e.stack); } }, rnd(a, b));
+function botApi(route, pid, body) {
+  const data = JSON.stringify(Object.assign({}, body, { pid }));
+  const r = http.request({ host: '127.0.0.1', port: PORT, path: route, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } });
+  r.on('response', x => x.resume()); r.on('error', () => {}); r.end(data);
+}
+function addBot() {
+  if (players.size >= CFG.maxPlayers) return false;
+  const used = new Set([...players.values()].map(x => x.skin));
+  const skin = SKINS.find(sk => !used.has(sk)) || SKINS[0];
+  const n = [...players.values()].filter(x => x.bot).length + 1;
+  const p = { id: crypto.randomBytes(5).toString('hex'), name: '🤖 Bot ' + n, skin, score: 0, clients: new Set(), lastSeen: Date.now(), bot: true, readied: new Set() };
+  p.clients.add({ write: msg => botHear(p, msg), end() {} });
+  players.set(p.id, p);
+  broadcastState();
+  return true;
+}
+function clearBots() { for (const p of [...players.values()]) if (p.bot) players.delete(p.id); broadcastState(); }
+function botHear(p, msg) {
+  const ev = /^event: (\w+)\ndata: (.*)$/m.exec(msg); if (!ev) return;
+  const type = ev[1]; let d; try { d = JSON.parse(ev[2]); } catch (e) { return; }
+  const id = p.id;
+  if (type === 'state') {
+    const m = S.tour && S.tour.matches.find(x => (x.a === id || x.b === id) && x.state === 'ready');
+    if (m && !p.readied.has(m.id)) { p.readied.add(m.id); botLater(() => botApi('/api/ready', id, { mid: m.id }), 800, 2000); }
+  } else if (type === 'spawn') {
+    if (d.kind !== 'bomb' && d.owner === id && Math.random() < 0.7) botLater(() => tap(id, d.id), 450, 1300);
+    if (d.kind === 'bomb' && d.phoneId === id && Math.random() < 0.75) botLater(() => defuse(id, d.id), 600, 1500);
+  } else if (type === 'duel') {
+    const m = S.tour && S.tour.matches.find(x => x.id === d.mid); if (!m || (m.a !== id && m.b !== id)) return;
+    if (d.t === 'go') botLater(() => botApi('/api/duel', id, { mid: m.id, act: 'tap' }), 380, 900);
+    if (d.t === 'q' && d.to === id) botLater(() => { if (m.d && m.d.q) botApi('/api/duel', id, { mid: m.id, act: 'ans', opt: Math.random() < 0.8 ? m.d.q.ans : (m.d.q.ans + 1) % 3 }); }, 2000, 4500);
+  } else if (type === 'papa') {
+    if (d.t === 'land' && d.phoneId === id) botLater(() => passPot(id, d.id), 700, 1800);
+  } else if (type === 'team') {
+    if (d.t === 'cs' && d.st.cur && d.st.cur.tapper === id) botLater(() => {
+      const st = TS.cs && TS.cs.st[d.team]; if (!st || !st.cur || st.cur.tapper !== id) return;
+      csAnswer(id, { opt: Math.random() < 0.85 ? st.cur.ans : (st.cur.ans + 1) % 4 });
+    }, 1500, 3200);
+  }
+}
+// Tira y afloja y Conquista: los bots tocan seguido.
+setInterval(() => {
+  for (const p of players.values()) {
+    if (!p.bot) continue;
+    if (S.scene === 'duels' && S.tour && S.tour.game === 'tira') {
+      const m = S.tour.matches.find(x => (x.a === p.id || x.b === p.id) && x.state === 'playing');
+      if (m) botApi('/api/duel', p.id, { mid: m.id, act: 'pull', n: Math.random() < 0.6 ? 1 : 2 });
+    }
+    if (S.scene === 'team' && TS.key === 'conquista' && TS.phase === 'playing' && Math.random() < 0.55) {
+      const ti = teamOf(p.id); if (ti < 0) continue;
+      const team = Math.random() < 0.72 ? ti : (ti + 1) % TS.teams.length;
+      cqTap(p.id, { i: Math.floor(Math.random() * CFG.cqCols * CFG.cqRows), team });
+    }
+  }
+}, 280);
+
+// =====================================================================
 //  CAMPEONATO / RESULTADOS
 // =====================================================================
 // En el campeonato, los juegos en equipo se saltean si hay menos de 4 jugadores.
@@ -922,6 +983,11 @@ function handleApi(req, res, route) {
 
     const ownerOnly = ['/api/start', '/api/next', '/api/menu', '/api/end'];
     if (ownerOnly.includes(route) && pid !== ownerId()) return json(res, 200, { ok: false, error: 'Eso lo maneja el dueño de la partida.' });
+    if (route === '/api/bot') { // solo el dueño, solo en el menú
+      if (pid !== ownerId() || S.scene !== 'menu') return json(res, 200, { ok: false });
+      if (body.act === 'clear') { clearBots(); return json(res, 200, { ok: true }); }
+      return json(res, 200, { ok: addBot(), error: players.size >= CFG.maxPlayers ? 'La sala está llena.' : undefined });
+    }
     if (route === '/api/end') { goMenu(); return json(res, 200, { ok: true }); } // terminar torneo/juego en cualquier momento
     if (route === '/api/start') {
       const mode = String(body.mode || '');

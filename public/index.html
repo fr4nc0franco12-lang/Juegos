@@ -196,6 +196,7 @@ button:disabled{opacity:.45}
   <section id="s-menu" class="screen pad">
     <div class="row"><h2 class="grow">¿A qué jugamos?</h2><button class="ghost" id="btn-sound">🔊</button><button class="ghost" id="btn-flip">↻</button></div>
     <div id="plist"></div>
+    <div id="botrow" class="row" style="display:none;gap:8px"><small style="color:#9aa6bf;flex:1">Para probar:</small><button class="ghost" id="btn-addbot" style="font-size:15px;padding:8px 12px">🤖 + Bot</button><button class="ghost" id="btn-clrbot" style="font-size:15px;padding:8px 12px">Sacar bots</button></div>
     <div class="scroll" style="display:flex;flex-direction:column;gap:8px;flex:1">
       <button class="gbtn champ" data-mode="campeonato"><b>🏆 Campeonato</b><small>Todos los juegos, uno tras otro, con puntos</small></button>
       <button class="gbtn" data-mode="botones"><b>🎯 Tocá lo tuyo</b><small>Todos contra todos · 1 minuto · símbolos y bombas</small></button>
@@ -275,7 +276,10 @@ button:disabled{opacity:.45}
 (() => {
 'use strict';
 const $ = s => document.querySelector(s);
-const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+// ?j=2 en la dirección: esa pestaña es otro jugador (para probar varios en una compu).
+const TAB = new URLSearchParams(location.search).get('j') || '';
+const sk = k => TAB ? k + '_' + TAB : k;
+const store = { get: k => { try { return localStorage.getItem(sk(k)) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(sk(k), v); } catch (e) {} } };
 
 let pid = store.get('tlt_pid');
 let S = { scene: 'menu', phase: 'idle', players: [], left: 0, total: 60, tour: null, results: null };
@@ -343,6 +347,7 @@ const chip = p => `<div class="chip" style="--c:${p.color}"><span class="s">${p.
 function renderMenu() {
   $('#plist').innerHTML = S.players.map(chip).join('');
   const own = isOwner();
+  $('#botrow').style.display = own ? 'flex' : 'none'; $('#btn-clrbot').style.display = S.players.some(p => p.bot) ? '' : 'none';
   document.querySelectorAll('.gbtn').forEach(b => { b.disabled = !own; });
   $('#menu-err').textContent = own ? '🎮 Sos el dueño de la partida: elegís el juego.' : `Elige el juego ${esc(ownerName())} 🎮 (dueño de la partida)`;
   $('#menu-err').style.color = '#cdd5e6';
@@ -775,7 +780,7 @@ function renderCs() {
     else if (cur.caller === pid) { const t = P(cur.tapper); main.innerHTML = `<div class="who">🗣 Decile a ${t ? t.symbol + ' ' + esc(t.name).toUpperCase() : ''}:</div><div class="say">${esc(cur.text)}</div>`; }
     else if (cur.tapper === pid) {
       const c = P(cur.caller);
-      main.innerHTML = `<div class="who">👂 ¡Te toca! Escuchá a ${c ? c.symbol + ' ' + esc(c.name) : ''}</div><div id="csopts">${cur.opts.map((o, i) => `<button data-o="${i}">${esc(o)}</button>`).join('')}</div>`;
+      main.innerHTML = (c && c.bot ? `<div class="who">${c.symbol} ${esc(c.name)} te dice:</div><div class="say" style="font-size:26px;padding:12px">${esc(cur.text)}</div>` : `<div class="who">👂 ¡Te toca! Escuchá a ${c ? c.symbol + ' ' + esc(c.name) : ''}</div>`) + `<div id="csopts">${cur.opts.map((o, i) => `<button data-o="${i}">${esc(o)}</button>`).join('')}</div>`;
       main.querySelectorAll('#csopts button').forEach(b => b.onclick = () => { unlock(); main.querySelectorAll('#csopts button').forEach(x => x.disabled = true); api('/api/cs', { opt: Number(b.dataset.o) }); });
     } else { const c = P(cur.caller), t = P(cur.tapper); main.innerHTML = `<div class="idle">${c ? c.symbol + ' ' + esc(c.name) : ''} le dice a ${t ? t.symbol + ' ' + esc(t.name) : ''} qué tocar</div><div style="font-size:60px">🤫</div>`; }
   }
@@ -930,6 +935,8 @@ document.querySelectorAll('.gbtn').forEach(b => b.addEventListener('click', asyn
 $('#btn-again').onclick = () => { unlock(); api('/api/start', { mode: 'botones' }); };
 $('#btn-menu1').onclick = () => api('/api/menu');
 $('#btn-r2').onclick = () => { const r = S.results; if (r && r.champ && r.next && !confirm('¿Terminar el campeonato y volver al menú?')) return; api('/api/end'); };
+$('#btn-addbot').onclick = async () => { const r = await api('/api/bot', { act: 'add' }); if (r && r.error) $('#menu-err').textContent = r.error; };
+$('#btn-clrbot').onclick = () => api('/api/bot', { act: 'clear' });
 $('#btn-end').onclick = () => { if (confirm('¿Terminar el juego y volver al menú? (para todos)')) api('/api/end'); };
 $('#btn-ready').onclick = () => { unlock(); const m = myMatch(); if (m) api('/api/ready', { mid: m.id }); };
 const leave = async () => { await api('/api/leave'); if (es) es.close(); pid = ''; store.set('tlt_pid', ''); S.players = []; lastKey = ''; show('s-join'); };
