@@ -97,6 +97,7 @@ function tourPub() {
 const snapshot = () => ({
   scene: S.scene, phase: game.phase, left: game.left, total: CFG.gameSeconds, max: CFG.maxPlayers,
   papa: { phase: pg.phase, left: pg.left, total: CFG.papaSeconds, burns: Object.fromEntries(pg.burns) },
+  prep: S.prep ? { key: S.prep.key, ready: [...S.prep.ready] } : null,
   team: teamPub(),
   owner: ownerId(), mode: S.mode, key: S.key, players: [...players.values()].map(pub), tour: tourPub(), results: S.results
 });
@@ -383,18 +384,20 @@ function startTeam(key) {
   clearTeam();
   TS.key = key; TS.teams = makeTeams(); TS.phase = 'teams';
   if (key === 'conquista') cqSetup(); else csSetup();
+  S.prep = { id: ++prepSeq, key, ready: new Set() };
   S.scene = 'team'; broadcastState();
-  TS.t.show = setTimeout(() => {
-    TS.phase = 'countdown'; broadcastState();
-    let n = FAST ? 0 : CFG.countdownFrom;
-    const step = () => {
-      broadcast('count', { n });
-      if (n === 0) { TS.phase = 'playing'; (key === 'conquista' ? cqStart : csStart)(); broadcastState(); return; }
-      n--; TS.t.count = setTimeout(step, 1000);
-    };
-    step();
-  }, FAST ? 300 : CFG.teamShowMs);
   return { ok: true };
+}
+function teamGo() {
+  const key = TS.key; if (!key) return;
+  TS.phase = 'countdown'; broadcastState();
+  let n = FAST ? 0 : CFG.countdownFrom;
+  const step = () => {
+    broadcast('count', { n });
+    if (n === 0) { TS.phase = 'playing'; (key === 'conquista' ? cqStart : csStart)(); broadcastState(); return; }
+    n--; TS.t.count = setTimeout(step, 1000);
+  };
+  step();
 }
 
 function finishTeam(detailFn) {
@@ -584,6 +587,7 @@ function botHear(p, msg) {
   if (type === 'state') {
     const m = S.tour && S.tour.matches.find(x => (x.a === id || x.b === id) && x.state === 'ready');
     if (m && !p.readied.has(m.id)) { p.readied.add(m.id); botLater(() => botApi('/api/ready', id, { mid: m.id }), 800, 2000); }
+    if (S.prep && !p.readied.has('p' + S.prep.id)) { p.readied.add('p' + S.prep.id); botLater(() => prepReady(id), 600, 1800); }
   } else if (type === 'spawn') {
     if (d.kind !== 'bomb' && d.owner === id && Math.random() < 0.7) botLater(() => tap(id, d.id), 450, 1300);
     if (d.kind === 'bomb' && d.phoneId === id && Math.random() < 0.75) botLater(() => defuse(id, d.id), 600, 1500);
@@ -645,16 +649,28 @@ function showResults(key, groups, detail, ptsList, teams) {
 
 function launch(key) {
   S.key = key;
-  if (key === 'botones') { startBotones(); return { ok: true }; }
+  if (key === 'botones') { openPrep(key); return { ok: true }; }
   if (TEAM_GAMES.includes(key)) return startTeam(key);
   if (key === 'papa') {
     if (online().length < 2) return { ok: false, error: 'Para la papa caliente hacen falta al menos 2 jugadores.' };
-    startPapa(); return { ok: true };
+    openPrep(key); return { ok: true };
   }
   return startTour(key);
 }
 
+// Pantalla previa: explica el juego y espera que todos toquen ¡Listo!
+let prepSeq = 0;
+function openPrep(key) { S.prep = { id: ++prepSeq, key, ready: new Set() }; S.scene = 'prep'; broadcastState(); }
+function prepReady(pid) { if (!S.prep || !players.has(pid)) return false; S.prep.ready.add(pid); broadcastState(); checkPrep(); return true; }
+function checkPrep() {
+  if (!S.prep) return;
+  const on = online(); if (!on.length || !on.every(p => S.prep.ready.has(p.id))) return;
+  const key = S.prep.key; S.prep = null;
+  if (key === 'botones') startBotones(); else if (key === 'papa') startPapa(); else if (TEAM_GAMES.includes(key)) teamGo();
+}
+
 function goMenu() {
+  S.prep = null;
   clearGameTimers(); clearTour(); clearPapa(); pg.phase = 'idle'; clearTeam();
   S.scene = 'menu'; S.results = null; S.mode = 'single'; S.key = null; S.total = new Map(); S.qi = 0;
   game.phase = 'idle';
@@ -935,7 +951,7 @@ const DUELS = { vaquero: { begin: vq.begin, act: vq.act }, tira: { begin: tug.be
 // =====================================================================
 //  Jugadores y limpieza
 // =====================================================================
-const busy = () => S.scene === 'duels' || S.scene === 'papa' || S.scene === 'team' || (S.scene === 'botones' && game.phase !== 'ended');
+const busy = () => S.scene === 'prep' || S.scene === 'duels' || S.scene === 'papa' || S.scene === 'team' || (S.scene === 'botones' && game.phase !== 'ended');
 
 function removePlayer(id) {
   const p = players.get(id); if (!p) return;
@@ -952,6 +968,7 @@ setInterval(() => {
   }
   checkForfeits();
   papaCheckOffline();
+  checkPrep();
   teamCheckOffline();
 }, 4000);
 setInterval(() => { for (const p of players.values()) for (const res of p.clients) res.write(': ping\n\n'); }, 15000);
@@ -1022,6 +1039,7 @@ function handleApi(req, res, route) {
       if (S.scene === 'menu' || S.scene === 'results' || (S.scene === 'botones' && game.phase === 'ended')) { goMenu(); return json(res, 200, { ok: true }); }
       return json(res, 200, { ok: false });
     }
+    if (route === '/api/prepready') return json(res, 200, { ok: prepReady(pid) });
     if (route === '/api/ready') return json(res, 200, { ok: setReady(pid, Number(body.mid)) });
     if (route === '/api/duel') {
       const m = findMatch(Number(body.mid));

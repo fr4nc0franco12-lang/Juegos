@@ -150,7 +150,7 @@ button:disabled{opacity:.45}
 #tmscore .ts{flex:1;border-radius:10px;padding:4px 8px;font-weight:900;font-size:18px;display:flex;justify-content:space-between;color:#fff;text-shadow:0 1px 3px #0007;transition:transform .2s}
 #tmscore .ts.mine{outline:3px solid #fff}
 #tmbody{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column}
-#tmintro{position:absolute;inset:0;z-index:4;background:#0b0f17;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}
+#tmintro{position:absolute;inset:0;z-index:4;background:#0b0f17;display:none;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;padding:12px 14px 60px;text-align:center;overflow-y:auto}
 #tmintro.on{display:flex}
 #tmintro .big{font-size:30px;font-weight:900;padding:16px 22px;border-radius:18px;color:#fff;text-shadow:0 2px 4px #0006}
 #tmintro .mem{font-size:20px;line-height:1.5}
@@ -343,6 +343,14 @@ button:disabled{opacity:.5}
 #s-team.arc #cqg{padding-bottom:10px}
 .cqc.own i{visibility:hidden}
 .cqc{position:relative}
+.steps{display:flex;flex-direction:column;gap:8px;width:100%}
+.step{display:flex;align-items:center;gap:10px;background:#141a27;border:3px solid #0d0f14;box-shadow:3px 3px 0 #0008;padding:8px 10px;font-size:24px;line-height:1;text-align:left;color:#e6ebf5}
+.step .nb{flex:0 0 auto;font-family:PxT;font-size:12px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:#ffd23f;color:#3a2a00;border:3px solid #0d0f14;box-shadow:inset -3px -3px 0 #0004}
+.step .spr{width:30px;height:30px;vertical-align:-8px}
+#tmintro #btn-tprep{width:100%}
+.rdy{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.rdy .chip{opacity:.5}.rdy .chip.ok{opacity:1}
+#s-prep .big{text-align:center}
 </style>
 </head>
 <body>
@@ -396,9 +404,16 @@ button:disabled{opacity:.5}
     <button class="ghost" id="btn-menu1">Volver al menú</button>
   </section>
 
+  <section id="s-prep" class="screen pad" style="justify-content:center">
+    <div class="big" id="pg-name"></div>
+    <div class="steps" id="pg-steps"></div>
+    <button id="btn-prep">¡Listo!</button>
+    <div class="rdy" id="pg-rdy"></div>
+  </section>
+
   <section id="s-ready" class="screen pad" style="justify-content:center">
     <div class="big" id="rg"></div>
-    <p id="rrules" style="text-align:center"></p>
+    <div class="steps" id="rrules"></div>
     <p style="text-align:center;margin-top:8px">Sentate frente a…</p>
     <div class="rival" id="rrival"></div>
     <button id="btn-ready">¡Listo!</button>
@@ -664,10 +679,39 @@ function clearField() { live.forEach(v => { clearTimeout(v.timer); v.el.remove()
 // ---------- Pantallas: duelos ----------
 function leaveDuel() { if (dv && dv.cleanup) dv.cleanup(); dv = null; $('#s-duel').innerHTML = ''; $('#count').classList.remove('on'); }
 
+// Pasos simples de cada juego (pantalla de ¡Listo!)
+function stepsHtml(k) {
+  const m = me(), my = m ? m.symbol : icon('star');
+  const sq = c => `<i class="tsq" style="background:${c};width:22px;height:22px"></i>`;
+  const T = S.team, mt = T && T.teams[T.teams.findIndex(t => t.members.includes(pid))];
+  const mc = mt ? sq(mt.color) : '';
+  const L = {
+    botones: [`Buscá tu símbolo ${my} en todas las pantallas y tocalo`, `Si cae una bomba ${icon('bomb')} en tu pantalla, arrastrala hacia afuera`, `Tocá las bombas ${icon('bomb')} de las otras pantallas para explotarlas`],
+    papa: [`Si la papa ${icon('potato')} cae en tu celu, tocala para pasarla`, `Cuando explota, el dueño de ese celu se quema ${icon('fire')}`, `Gana el que tenga menos quemaduras`],
+    conquista: [`Si un casillero está gris, tocalo cuando la bolita sea de tu color ${mc}`, `Si ya está pintado del otro equipo, tocalo para darlo vuelta`, `Andá a los celus de todos: ¡gana el equipo con más puntos!`],
+    codigo: [`A uno le aparece un manual con un desafío: ¡decíselo a tu compañero!`, `Al otro le aparece la bomba ${icon('bomb')}: tocá la opción que te dicen`, `Si le errás, la bomba vuelve a empezar. Desactivá 3 antes que el otro equipo`],
+    vaquero: [`Mirá tu pantalla: van a aparecer colores`, `Tocá SOLO cuando se ponga verde`, `Si tocás antes, te trabás un rato. Gana el primero en llegar a 3`],
+    tira: [`Tocá tu pantalla lo más rápido que puedas`, `Cada toque empuja la barra hacia tu rival ${icon('rope')}`, `Gana quien la lleva hasta el final`],
+    globo: [`Te sale una pregunta y tu globo ${icon('balloon')} se infla`, `Respondé bien y el turno pasa a tu rival`, `Si tu globo explota, perdés`]
+  };
+  return (L[k] || []).map((t, i) => `<div class="step"><span class="nb">${i + 1}</span><span>${t}</span></div>`).join('');
+}
+function readyChips() {
+  const r = new Set(S.prep ? S.prep.ready : []);
+  return S.players.filter(p => p.connected).map(p => `<div class="chip ${r.has(p.id) ? 'ok' : ''}" style="--c:${p.color}"><span class="s">${p.symbol}</span><span class="n">${esc(p.name)}${r.has(p.id) ? ' ✓' : ''}</span></div>`).join('');
+}
+function renderPrep() {
+  const k = S.prep.key, mine = S.prep.ready.includes(pid);
+  $('#pg-name').innerHTML = gname(k); $('#pg-steps').innerHTML = stepsHtml(k);
+  const b = $('#btn-prep'); b.disabled = mine; b.textContent = mine ? 'Esperando a los demás…' : '¡Listo!';
+  $('#pg-rdy').innerHTML = readyChips();
+}
+$('#btn-prep').onclick = () => { unlock(); api('/api/prepready'); };
+
 function renderReady(m) {
   const opp = P(m.a === pid ? m.b : m.a), mine = m.a === pid ? m.ra : m.rb;
   const g = S.tour.game;
-  $('#rg').innerHTML = gname(g); $('#rrules').textContent = RULES[g];
+  $('#rg').innerHTML = gname(g); $('#rrules').innerHTML = stepsHtml(g);
   $('#rrival').style.setProperty('--c', opp ? opp.color : '#888');
   $('#rrival').innerHTML = opp ? `<span class="s">${opp.symbol}</span><span class="n">${esc(opp.name)}</span>` : '';
   const btn = $('#btn-ready'); btn.disabled = !!mine; btn.textContent = mine ? '✅ Listo' : '¡Listo!';
@@ -785,6 +829,7 @@ function route() {
   if (sc !== 'botones' && sc !== 'duels') $('#count').classList.remove('on');
   $('#btn-end').classList.toggle('on', isOwner() && (sc === 'duels' || sc === 'papa' || sc === 'team' || (sc === 'botones' && S.phase !== 'ended')));
   if (sc === 'menu') { renderMenu(); show('s-menu'); }
+  else if (sc === 'prep' && S.prep) { renderPrep(); show('s-prep'); }
   else if (sc === 'botones') {
     if (S.phase === 'countdown' || S.phase === 'playing') { if (prev !== 'b:countdown' && prev !== 'b:playing') setupPlay(); show('s-play'); }
     else if (S.phase === 'ended') { if (prev !== key) { sfx.end(); vib([80, 60, 80]); } renderEnd(); show('s-end'); }
@@ -971,10 +1016,13 @@ function updateTeam() {
   if (T.phase === 'teams') {
     const mt = T.teams[tv.mi];
     intro.innerHTML = mt ? `<div style="font-size:26px;color:#9aa6bf">${gname(T.key)}</div><div class="big" style="background:${mt.color}">Sos del equipo ${mt.name.toUpperCase()}</div>` +
-      `<div class="mem">${mt.members.map(id => P(id)).filter(Boolean).map(p => `${p.symbol} ${esc(p.name)}`).join('<br>')}</div>` +
+      `<div class="mem">${mt.members.map(id => P(id)).filter(Boolean).map(p => `${p.symbol} ${esc(p.name)}`).join(' · ')}</div>` +
       (mt.factor !== 1 ? `<div class="oth">Son uno menos: cada punto de ustedes vale ×${mt.factor}</div>` : '') +
       `<div class="oth">${T.teams.filter((t, i) => i !== tv.mi).map(t => `${t.emoji} ${t.name}: ${t.members.map(id => P(id)).filter(Boolean).map(p => p.symbol + ' ' + esc(p.name)).join(', ')}`).join('<br>')}</div>`
       : '<div class="big">Mirando el juego</div>';
+    const mine = S.prep && S.prep.ready.includes(pid);
+    intro.innerHTML += `<div class="steps">${stepsHtml(T.key)}</div><button id="btn-tprep" ${mine ? 'disabled' : ''}>${mine ? 'Esperando a los demás…' : '¡Listo!'}</button><div class="rdy">${readyChips()}</div>`;
+    $('#btn-tprep').onclick = () => { unlock(); api('/api/prepready'); };
     intro.classList.add('on');
     if (!tv.introShown) { tv.introShown = true; tone(520, .15, 'triangle', .15); vib(60); }
   } else intro.classList.remove('on');
