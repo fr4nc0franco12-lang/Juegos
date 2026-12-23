@@ -76,7 +76,7 @@ const items = new Map();        // juego de botones
 const itemByPhone = new Map();
 const game = { phase: 'idle', left: 0, endsAt: 0, bag: [], lastPhone: null, nextItem: 1, t: {} };
 const pg = { phase: 'idle', left: 0, endsAt: 0, startAt: 0, t: {}, pots: new Map(), next: 1, burns: new Map(), hold: new Map() };
-const S = { scene: 'menu', mode: 'single', key: null, qi: 0, total: new Map(), tour: null, results: null, history: new Set(), nextMatch: 1 };
+const S = { played: [], draw: null, drawT: null, scene: 'menu', mode: 'single', key: null, qi: 0, total: new Map(), tour: null, results: null, history: new Set(), nextMatch: 1 };
 
 const pub = p => ({ id: p.id, name: p.name, color: p.skin.color, symbol: p.skin.symbol, score: p.score, pts: S.total.get(p.id) || 0, connected: p.clients.size > 0, bot: !!p.bot });
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -89,7 +89,7 @@ const online = () => [...players.values()].filter(p => p.clients.size);
 function tourPub() {
   const t = S.tour; if (!t) return null;
   return {
-    game: t.game, label: t.label, stage: t.stage, bye: t.bye || null, rest: t.rest || null,
+    game: t.game, label: t.label, stage: t.stage, bye: t.bye || null, rest: t.rest || null, draw: t.draw ? { pairs: t.draw.pairs, bye: t.draw.bye } : null,
     matches: t.matches.map(m => ({ id: m.id, a: m.a, b: m.b, state: m.state, sa: m.sa, sb: m.sb, winner: m.winner, ra: m.ready.a, rb: m.ready.b })),
     tri: t.tri ? { wins: t.tri.wins, diff: t.tri.diff, idx: t.tri.idx } : null
   };
@@ -97,6 +97,7 @@ function tourPub() {
 const snapshot = () => ({
   scene: S.scene, phase: game.phase, left: game.left, total: CFG.gameSeconds, max: CFG.maxPlayers,
   papa: { phase: pg.phase, left: pg.left, total: CFG.papaSeconds, burns: Object.fromEntries(pg.burns) },
+  draw: S.draw,
   prep: S.prep ? { key: S.prep.key, ready: [...S.prep.ready] } : null,
   team: teamPub(),
   owner: ownerId(), mode: S.mode, key: S.key, players: [...players.values()].map(pub), tour: tourPub(), results: S.results
@@ -358,7 +359,7 @@ const TS = { key: null, phase: 'idle', teams: [], t: {}, endsAt: 0, cq: null, cs
 const teamOf = pid => TS.teams.findIndex(t => t.members.includes(pid));
 function teamPub() {
   if (!TS.key) return null;
-  const o = { key: TS.key, phase: TS.phase, left: TS.endsAt ? Math.max(0, Math.round((TS.endsAt - Date.now()) / 1000)) : 0,
+  const o = { key: TS.key, phase: TS.phase, draw: !!TS.draw, left: TS.endsAt ? Math.max(0, Math.round((TS.endsAt - Date.now()) / 1000)) : 0,
     teams: TS.teams.map(t => ({ name: t.name, color: t.color, emoji: t.emoji, members: t.members, factor: t.factor, score: t.score })) };
   if (TS.cq) o.cq = { cols: 3, rows: 3, n: 9, board: TS.cq.board, gold: TS.cq.gold };
   if (TS.cs) o.cs = { bombs: CFG.csBombs, st: TS.cs.st.map(csPub) };
@@ -366,7 +367,7 @@ function teamPub() {
 }
 function clearTeam() {
   for (const k of Object.keys(TS.t)) { clearTimeout(TS.t[k]); clearInterval(TS.t[k]); }
-  TS.t = {}; TS.key = null; TS.phase = 'idle'; TS.teams = []; TS.cq = null; TS.cs = null; TS.endsAt = 0;
+  TS.t = {}; TS.key = null; TS.phase = 'idle'; TS.teams = []; TS.cq = null; TS.cs = null; TS.endsAt = 0; TS.draw = 0;
 }
 function makeTeams() {
   const ids = shuffle(online().map(p => p.id));
@@ -385,6 +386,9 @@ function startTeam(key) {
   TS.key = key; TS.teams = makeTeams(); TS.phase = 'teams';
   if (key === 'conquista') cqSetup(); else csSetup();
   S.prep = { id: ++prepSeq, key, ready: new Set() };
+  const ms = FAST ? 300 : 1200 + TS.teams.flatMap(t => t.members).length * 700 + 1600;
+  TS.draw = Date.now() + ms;
+  TS.t.draw = setTimeout(() => { TS.draw = 0; broadcastState(); }, ms);
   S.scene = 'team'; broadcastState();
   return { ok: true };
 }
@@ -585,9 +589,9 @@ function botHear(p, msg) {
   const type = ev[1]; let d; try { d = JSON.parse(ev[2]); } catch (e) { return; }
   const id = p.id;
   if (type === 'state') {
-    const m = S.tour && S.tour.matches.find(x => (x.a === id || x.b === id) && x.state === 'ready');
+    const m = S.tour && !S.tour.draw && S.tour.matches.find(x => (x.a === id || x.b === id) && x.state === 'ready');
     if (m && !p.readied.has(m.id)) { p.readied.add(m.id); botLater(() => botApi('/api/ready', id, { mid: m.id }), 800, 2000); }
-    if (S.prep && !p.readied.has('p' + S.prep.id)) { p.readied.add('p' + S.prep.id); botLater(() => prepReady(id), 600, 1800); }
+    if (S.prep && !(TS.draw && S.scene === 'team') && !p.readied.has('p' + S.prep.id)) { p.readied.add('p' + S.prep.id); botLater(() => prepReady(id), 600, 1800); }
   } else if (type === 'spawn') {
     if (d.kind !== 'bomb' && d.owner === id && Math.random() < 0.7) botLater(() => tap(id, d.id), 450, 1300);
     if (d.kind === 'bomb' && d.phoneId === id && Math.random() < 0.75) botLater(() => defuse(id, d.id), 600, 1500);
@@ -625,9 +629,17 @@ setInterval(() => {
 //  CAMPEONATO / RESULTADOS
 // =====================================================================
 // En el campeonato, los juegos en equipo se saltean si hay menos de 4 jugadores.
-function champNext(qi) {
-  for (let i = qi + 1; i < CHAMP_ORDER.length; i++) if (!TEAM_GAMES.includes(CHAMP_ORDER[i]) || online().length >= 4) return i;
-  return -1;
+// Campeonato en orden al azar: cada vez se sortea uno de los que faltan.
+const champLeft = () => CHAMP_ORDER.filter(k => !S.played.includes(k) && (!TEAM_GAMES.includes(k) || online().length >= 4));
+function champDraw() {
+  const left = champLeft(); if (!left.length) return { ok: false };
+  const pick = left[Math.floor(Math.random() * left.length)];
+  S.scene = 'draw';
+  S.draw = { kind: 'game', pick, left, played: [...S.played], n: S.played.length + 1, total: S.played.length + left.length };
+  S.played.push(pick);
+  broadcastState();
+  clearTimeout(S.drawT); S.drawT = setTimeout(() => { S.draw = null; launch(pick); }, FAST ? 800 : 6200);
+  return { ok: true };
 }
 function showResults(key, groups, detail, ptsList, teams) {
   const rows = []; let pos = 0;
@@ -640,10 +652,9 @@ function showResults(key, groups, detail, ptsList, teams) {
     });
     pos += g.length;
   });
-  const ni = S.mode === 'champ' ? champNext(S.qi) : -1;
-  const next = ni >= 0 ? CHAMP_ORDER[ni] : null;
+  const next = S.mode === 'champ' && champLeft().length ? 'draw' : null;
   S.scene = 'results'; S.tour = null;
-  S.results = { game: key, name: GAME_NAMES[key], rows, next, teams: teams || null, nextName: next ? GAME_NAMES[next] : null, champ: S.mode === 'champ' };
+  S.results = { game: key, name: GAME_NAMES[key], rows, next, teams: teams || null, nextName: next ? 'Sorteo del próximo juego' : null, champ: S.mode === 'champ' };
   broadcastState();
 }
 
@@ -661,7 +672,7 @@ function launch(key) {
 // Pantalla previa: explica el juego y espera que todos toquen ¡Listo!
 let prepSeq = 0;
 function openPrep(key) { S.prep = { id: ++prepSeq, key, ready: new Set() }; S.scene = 'prep'; broadcastState(); }
-function prepReady(pid) { if (!S.prep || !players.has(pid)) return false; S.prep.ready.add(pid); broadcastState(); checkPrep(); return true; }
+function prepReady(pid) { if (TS.draw && S.scene === 'team') return false; if (!S.prep || !players.has(pid)) return false; S.prep.ready.add(pid); broadcastState(); checkPrep(); return true; }
 function checkPrep() {
   if (!S.prep) return;
   const on = online(); if (!on.length || !on.every(p => S.prep.ready.has(p.id))) return;
@@ -672,6 +683,7 @@ function checkPrep() {
 function goMenu() {
   S.prep = null;
   clearGameTimers(); clearTour(); clearPapa(); pg.phase = 'idle'; clearTeam();
+  clearTimeout(S.drawT); S.draw = null; S.played = [];
   S.scene = 'menu'; S.results = null; S.mode = 'single'; S.key = null; S.total = new Map(); S.qi = 0;
   game.phase = 'idle';
   broadcastState();
@@ -732,6 +744,9 @@ function nextStage() {
     const { pairs, bye } = pairUp(t.alive);
     t.matches = pairs.map(p => newMatch(p[0], p[1])); t.bye = bye;
   }
+  const ms = FAST ? 500 : 3000 + t.matches.length * 1300 + 1800;
+  t.draw = { pairs: t.matches.map(m => [m.a, m.b]), bye: t.bye, until: Date.now() + ms };
+  t.timer = setTimeout(() => { if (S.tour === t) { t.draw = null; broadcastState(); } }, ms);
   broadcastState();
 }
 
@@ -753,6 +768,7 @@ const later = (m, fn, ms) => { const h = setTimeout(fn, ms); m.timers.push(h); r
 function findMatch(mid) { return S.tour && S.tour.matches.find(m => m.id === mid); }
 
 function setReady(pid, mid) {
+  if (S.tour && S.tour.draw) return false;
   const m = findMatch(mid);
   if (!m || m.state !== 'ready') return false;
   if (pid === m.a) m.ready.a = true; else if (pid === m.b) m.ready.b = true; else return false;
@@ -951,7 +967,7 @@ const DUELS = { vaquero: { begin: vq.begin, act: vq.act }, tira: { begin: tug.be
 // =====================================================================
 //  Jugadores y limpieza
 // =====================================================================
-const busy = () => S.scene === 'prep' || S.scene === 'duels' || S.scene === 'papa' || S.scene === 'team' || (S.scene === 'botones' && game.phase !== 'ended');
+const busy = () => S.scene === 'draw' || S.scene === 'prep' || S.scene === 'duels' || S.scene === 'papa' || S.scene === 'team' || (S.scene === 'botones' && game.phase !== 'ended');
 
 function removePlayer(id) {
   const p = players.get(id); if (!p) return;
@@ -1022,8 +1038,8 @@ function handleApi(req, res, route) {
       if (!inMenu) return json(res, 200, { ok: false });
       if (mode === 'campeonato') {
         if (online().length < 2) return json(res, 200, { ok: false, error: 'Para el campeonato hacen falta al menos 2 jugadores.' });
-        S.mode = 'champ'; S.qi = 0; S.total = new Map(); S.history = new Set();
-        return json(res, 200, launch(CHAMP_ORDER[0]));
+        S.mode = 'champ'; S.qi = 0; S.total = new Map(); S.history = new Set(); S.played = [];
+        return json(res, 200, champDraw());
       }
       if (!GAME_NAMES[mode]) return json(res, 200, { ok: false });
       S.mode = 'single'; S.total = new Map();
@@ -1031,9 +1047,7 @@ function handleApi(req, res, route) {
     }
     if (route === '/api/next') { // campeonato: pasar al siguiente juego
       if (S.scene !== 'results' || !S.results || !S.results.champ || !S.results.next) return json(res, 200, { ok: false });
-      const ni = champNext(S.qi); if (ni < 0) return json(res, 200, { ok: false });
-      S.qi = ni;
-      return json(res, 200, launch(CHAMP_ORDER[S.qi]));
+      return json(res, 200, champDraw());
     }
     if (route === '/api/menu') {
       if (S.scene === 'menu' || S.scene === 'results' || (S.scene === 'botones' && game.phase === 'ended')) { goMenu(); return json(res, 200, { ok: true }); }

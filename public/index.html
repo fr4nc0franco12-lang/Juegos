@@ -357,6 +357,28 @@ button:disabled{opacity:.5}
 .rdy{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .rdy .chip{opacity:.5}.rdy .chip.ok{opacity:1}
 #s-prep .big{text-align:center}
+/* ===== Sorteos ===== */
+#s-draw{padding:0}
+#dw{position:absolute;inset:0;overflow:hidden}
+#dw .scr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:22px 14px;gap:12px}
+#dw .ttl{font-family:PxT;font-size:15px;line-height:1.6;text-align:center;text-shadow:3px 3px 0 #000;color:#ffd23f}
+#dw .sub{font-size:25px;color:#a3b2cc;text-align:center}
+#dw .slot{width:min(300px,86vw);height:240px;margin-top:6px;background:#1b0f2e;border:6px solid #0d0f14;box-shadow:inset 0 0 0 4px #ffd23f,0 0 24px #ff3bd460;position:relative;overflow:hidden}
+#dw .slot::before,#dw .slot::after{content:"";position:absolute;left:0;right:0;height:80px;z-index:2;pointer-events:none}
+#dw .slot::before{top:0;background:linear-gradient(#000d,#0000)}#dw .slot::after{bottom:0;background:linear-gradient(#0000,#000d)}
+#dw .win{position:absolute;left:6px;right:6px;top:80px;height:80px;border:4px solid #ff3bd4;z-index:3;box-shadow:0 0 14px #ff3bd4}
+#dw .reel{position:absolute;left:0;right:0;top:0}
+#dw .cell{height:80px;display:flex;align-items:center;gap:12px;padding:0 18px;font-family:PxT;font-size:12px;line-height:1.5;color:#fff;text-shadow:2px 2px 0 #000}
+#dw .cell .spr{width:48px;height:48px;flex:0 0 48px}
+#dw .lights{display:flex;gap:10px}#dw .lights i{width:14px;height:14px;background:#ffd23f;border:3px solid #0d0f14;animation:dbl .4s steps(2) infinite}#dw .lights i:nth-child(2n){animation-delay:.2s}
+@keyframes dbl{50%{background:#5a3a00}}
+#dw .done{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:320px}
+#dw .done span{padding:4px 8px;border:3px solid #0d0f14;background:#1b2233;font-size:22px}#dw .done span.x{opacity:.3}
+#dw .done .spr{width:30px;height:30px}
+#dw .bigt{font-family:PxT;font-size:19px;color:#48ff80;text-shadow:3px 3px 0 #000;text-align:center;line-height:1.6;opacity:0}
+#dw .dchip,#tmintro .dchip{position:absolute;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;background:#1b2233;border:3px solid #0d0f14;border-left:8px solid var(--c);box-shadow:3px 3px 0 #0008;font-size:24px;white-space:nowrap;color:#e6ebf5;transition:left .55s cubic-bezier(.3,.9,.3,1.1),top .55s cubic-bezier(.3,.9,.3,1.1),transform .3s;z-index:2}
+#dw .vsb{position:absolute;left:12px;right:12px;height:58px;border:3px dashed #3a4560;display:flex;align-items:center;justify-content:center;font-family:PxT;font-size:12px;color:#ffd23f;opacity:0;transition:opacity .3s}
+#tmintro .dcol{position:absolute;top:120px;bottom:70px;width:46%;border:4px solid #0d0f14;box-shadow:inset -4px -4px 0 #0004,inset 4px 4px 0 #fff3;display:flex;justify-content:center;padding-top:8px;font-family:PxT;font-size:12px;color:#fff;text-shadow:2px 2px 0 #000}
 </style>
 </head>
 <body>
@@ -409,6 +431,8 @@ button:disabled{opacity:.5}
     <button id="btn-again">Revancha</button>
     <button class="ghost" id="btn-menu1">Volver al menú</button>
   </section>
+
+  <section id="s-draw" class="screen"><div id="dw"></div></section>
 
   <section id="s-prep" class="screen pad" style="justify-content:center">
     <div class="big" id="pg-name"></div>
@@ -768,8 +792,74 @@ function showMatchResult(m) {
   box.classList.add('on');
 }
 
+// ---------- Sorteos animados ----------
+let drawKey = null, drawT = [];
+const dLater = (f, ms) => drawT.push(setTimeout(f, ms));
+const dClear = () => { drawT.forEach(clearTimeout); drawT = []; };
+const fanfare = () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, .12, 'square', .08, i * .09)); tone(1568, .4, 'square', .07, .4); };
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const dchip = (host, p, x, y) => { const d = document.createElement('div'); d.className = 'dchip'; d.style.setProperty('--c', p.color); d.innerHTML = `${p.symbol} ${esc(p.name)}`; d.style.left = x + 'px'; d.style.top = y + 'px'; host.appendChild(d); return d; };
+function drawGame(d) { // tragamonedas
+  const box = $('#dw'), K = Object.keys(GI);
+  box.innerHTML = `<div class="scr"><div class="ttl">CAMPEONATO<br>JUEGO ${d.n} DE ${d.total}</div><div class="lights">${'<i></i>'.repeat(7)}</div>
+    <div class="slot"><div class="reel" id="reel"></div><div class="win"></div></div><div class="bigt" id="dbig"></div>
+    <div class="sub">Ya jugados:</div><div class="done">${K.map(k => `<span class="${d.played.includes(k) ? '' : 'x'}">${icon(GI[k])}</span>`).join('')}</div></div>`;
+  const left = d.left, seq = [];
+  for (let k = 0; k < 6; k++) shuf(left).forEach(g => seq.push(g));
+  seq.push(d.pick); seq.push(left[0]);
+  const reel = $('#reel'), nm = k => (GN[k] || '').replace(/^\S+\s/, '');
+  reel.innerHTML = [left[left.length - 1], ...seq].map(k => `<div class="cell">${icon(GI[k])}<span>${nm(k)}</span></div>`).join('');
+  const target = (seq.length - 2) * 80, dur = 3800, t0 = performance.now(); let last = -1;
+  const step = now => {
+    if (!$('#reel')) return;
+    const t = Math.min(1, (now - t0) / dur), y = (1 - Math.pow(1 - t, 3.2)) * target;
+    reel.style.transform = `translateY(${-y}px)`;
+    const c = Math.floor(y / 80); if (c !== last) { last = c; tone(900 + (c % 2) * 200, .03, 'square', .05); }
+    if (t < 1) requestAnimationFrame(step);
+    else { const b = $('#dbig'); b.innerHTML = '¡TOCA!<br>' + nm(d.pick).toUpperCase(); b.animate([{ opacity: 0, transform: 'scale(2.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 300, fill: 'forwards' }); fanfare(); vib([60, 40, 60]); reel.children[seq.length - 1].animate([{ background: '#ff3bd4' }, { background: 'transparent' }], { duration: 250, iterations: 5 }); }
+  };
+  requestAnimationFrame(step);
+}
+function drawPairs(t) { // parejas
+  const box = $('#dw'), W = box.clientWidth || 360, dr = t.draw;
+  box.innerHTML = `<div class="scr"><div class="ttl">${gname(t.game)}<br>${esc(t.label || '')}</div><div class="sub" id="dps">Mezclando…</div></div>`;
+  const ids = dr.pairs.flat().concat(dr.bye ? [dr.bye] : []), el = {};
+  ids.forEach(id => { const p = P(id); if (p) el[id] = dchip(box, p, W / 2 - 60, 330); });
+  for (let k = 0; k < 8; k++) dLater(() => { Object.values(el).forEach(d => { d.style.left = (10 + Math.random() * (W - 160)) + 'px'; d.style.top = (140 + Math.random() * 380) + 'px'; d.style.transform = `rotate(${(Math.random() - .5) * 20}deg)`; }); tone(300 + k * 60, .05, 'square', .06); }, 200 + k * 260);
+  const rows = dr.pairs.length + (dr.bye ? 1 : 0), top0 = 140, rh = Math.min(74, (box.clientHeight - 200) / rows);
+  dr.pairs.forEach((pr, r) => { const v = document.createElement('div'); v.className = 'vsb'; v.style.top = (top0 + r * rh) + 'px'; v.textContent = 'VS'; box.appendChild(v); dLater(() => { v.style.opacity = 1; }, 2400); });
+  if (dr.bye) { const v = document.createElement('div'); v.className = 'vsb'; v.style.top = (top0 + dr.pairs.length * rh) + 'px'; v.style.justifyContent = 'flex-end'; v.style.paddingRight = '10px'; v.textContent = 'DESCANSA'; box.appendChild(v); dLater(() => { v.style.opacity = 1; }, 2400); }
+  const order = dr.pairs.flatMap((pr, r) => [[pr[0], r, 0], [pr[1], r, 1]]).concat(dr.bye ? [[dr.bye, dr.pairs.length, 0]] : []);
+  order.forEach(([id, r, side], k) => dLater(() => {
+    const d = el[id]; if (!d) return;
+    d.style.left = (side ? W - 12 - 10 - d.offsetWidth : 22) + 'px'; d.style.top = (top0 + r * rh + 11) + 'px'; d.style.transform = 'none'; d.style.zIndex = 3;
+    tone(side ? 660 : 440, .08, 'square', .09); if (side) dLater(() => tone(180, .12, 'square', .12), 300);
+    if (id === pid) vib(40);
+    if (k === order.length - 1) dLater(() => { $('#dps').textContent = '¡Sentate frente a tu rival!'; fanfare(); }, 700);
+  }, 2700 + k * 650));
+}
+function drawTeams(host, teams) { // equipos
+  const W = host.clientWidth || 360;
+  host.innerHTML = `<div style="font-family:PxT;font-size:15px;color:#ffd23f;text-shadow:3px 3px 0 #000;position:absolute;top:24px;left:0;right:0;text-align:center">${gname(S.team.key)}</div><div class="sub" id="dts" style="position:absolute;top:70px;left:0;right:0;text-align:center;font-size:25px;color:#a3b2cc">Armando equipos…</div>` +
+    teams.map((t, i) => `<div class="dcol" style="${i ? 'right' : 'left'}:3%;background:${t.color}">${t.name.toUpperCase()}</div>`).join('');
+  const all = []; teams.forEach((t, ti) => t.members.forEach((id, k) => all.push([id, ti, k])));
+  const order = shuf(all), el = {};
+  order.forEach(([id], i) => { const p = P(id); if (p) { el[id] = dchip(host, p, W / 2 - 60, 160 + (i % 8) * 44); el[id].style.zIndex = 5; } });
+  for (let k = 0; k < 14; k++) dLater(() => tone(140 + (k % 2) * 20, .05, 'square', .06), k * 70);
+  const cnt = [0, 0];
+  order.forEach(([id, ti], k) => dLater(() => {
+    const d = el[id]; if (!d) return;
+    d.style.fontSize = '20px';
+    const colW = W * .46, x = ti ? W - W * .03 - colW + 6 : W * .03 + 6;
+    d.style.left = x + 'px'; d.style.top = (160 + cnt[ti]++ * 50) + 'px'; d.style.transform = `rotate(${ti ? 3 : -3}deg)`; d.style.maxWidth = (colW - 14) + 'px'; d.style.overflow = 'hidden';
+    tone(ti ? 520 : 390, .1, 'square', .09, 0, ti ? 780 : 260); if (id === pid) vib(50);
+    if (k === order.length - 1) dLater(() => { const e = $('#dts'); if (e) e.textContent = '¡Listos los equipos!'; fanfare(); }, 700);
+  }, 1200 + k * 700));
+}
+
 function routeDuel() {
   const t = S.tour; if (!t) { show('s-spec'); return; }
+  if (t.draw) { const k = 'p' + t.matches.map(x => x.id).join(','); if (drawKey !== k) { drawKey = k; dClear(); show('s-draw'); drawPairs(t); } show('s-draw'); return; }
   const m = myMatch();
   if (!m) { leaveDuel(); renderSpec(); show('s-spec'); return; }
   if (m.state === 'ready') { leaveDuel(); renderReady(m); show('s-ready'); return; }
@@ -834,7 +924,9 @@ function route() {
   if (sc === 'team') key = 't:' + (S.team ? S.team.key : '');
   if (sc !== 'botones' && sc !== 'duels') $('#count').classList.remove('on');
   $('#btn-end').classList.toggle('on', isOwner() && (sc === 'duels' || sc === 'papa' || sc === 'team' || (sc === 'botones' && S.phase !== 'ended')));
+  if (sc !== 'draw' && !(sc === 'duels' && S.tour && S.tour.draw) && !(sc === 'team' && S.team && S.team.draw)) { if (drawKey) { drawKey = null; dClear(); } }
   if (sc === 'menu') { renderMenu(); show('s-menu'); }
+  else if (sc === 'draw' && S.draw) { const k = 'g' + S.draw.n; show('s-draw'); if (drawKey !== k) { drawKey = k; dClear(); drawGame(S.draw); } }
   else if (sc === 'prep' && S.prep) { renderPrep(); show('s-prep'); }
   else if (sc === 'botones') {
     if (S.phase === 'countdown' || S.phase === 'playing') { if (prev !== 'b:countdown' && prev !== 'b:playing') setupPlay(); show('s-play'); }
@@ -1019,7 +1111,11 @@ function updateTeam() {
   const T = S.team; if (!T || !tv) return;
   if (T.cs) tv.cs = T.cs.st.map(x => Object.assign({}, x));
   const intro = $('#tmintro');
-  if (T.phase === 'teams') {
+  if (T.phase === 'teams' && T.draw) {
+    intro.classList.add('on');
+    const k = 't' + T.key + T.teams.map(t => t.members.join()).join('|');
+    if (drawKey !== k) { drawKey = k; dClear(); requestAnimationFrame(() => drawTeams(intro, T.teams)); }
+  } else if (T.phase === 'teams') {
     const mt = T.teams[tv.mi];
     intro.innerHTML = mt ? `<div style="font-size:26px;color:#9aa6bf">${gname(T.key)}</div><div class="big" style="background:${mt.color}">Sos del equipo ${mt.name.toUpperCase()}</div>` +
       `<div class="mem">${mt.members.map(id => P(id)).filter(Boolean).map(p => `${p.symbol} ${esc(p.name)}`).join(' · ')}</div>` +
