@@ -379,6 +379,9 @@ button:disabled{opacity:.5}
 #dw .dchip,#tmintro .dchip{position:absolute;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;background:#1b2233;border:3px solid #0d0f14;border-left:8px solid var(--c);box-shadow:3px 3px 0 #0008;font-size:24px;white-space:nowrap;color:#e6ebf5;transition:left .55s cubic-bezier(.3,.9,.3,1.1),top .55s cubic-bezier(.3,.9,.3,1.1),transform .3s;z-index:2}
 #dw .vsb{position:absolute;left:12px;right:12px;height:58px;border:3px dashed #3a4560;display:flex;align-items:center;justify-content:center;font-family:PxT;font-size:12px;color:#ffd23f;opacity:0;transition:opacity .3s}
 #tmintro .dcol{position:absolute;top:120px;bottom:70px;width:46%;border:4px solid #0d0f14;box-shadow:inset -4px -4px 0 #0004,inset 4px 4px 0 #fff3;display:flex;justify-content:center;padding-top:8px;font-family:PxT;font-size:12px;color:#fff;text-shadow:2px 2px 0 #000}
+#bscore.bump{animation:bump .35s}
+#bar.flashme{animation:flashme .35s steps(2)}
+@keyframes flashme{50%{filter:brightness(1.6)}}
 </style>
 </head>
 <body>
@@ -1549,7 +1552,7 @@ function addItem(d) {
 
 // Un solo control para todo el campo: agarra el elemento MÁS CERCANO al dedo (con margen de perdón),
 // así no hace falta acertar justo al círculo.
-const FORGIVE = 30;
+const FORGIVE = 30, DEAD = 18; // DEAD: cuánto hay que mover el dedo antes de que la bomba se deslice
 const drags = new Map(); // pointerId -> {id, rec, sx, sy, t0, moved, done}
 
 function pick(x, y) {
@@ -1583,31 +1586,47 @@ fieldEl.addEventListener('pointerdown', ev => {
 fieldEl.addEventListener('pointermove', ev => {
   const g = drags.get(ev.pointerId); if (!g || g.done) return;
   const dx = ev.clientX - g.sx, dy = ev.clientY - g.sy; g.moved = Math.max(g.moved, Math.hypot(dx, dy));
+  if (g.moved < DEAD) return; // un roce no mueve la bomba
   g.rec.el.style.transform = `translate(${dx}px,${dy}px)`;
   const r = g.rec.el.getBoundingClientRect(), f = fieldEl.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   const outside = cx < f.left + 14 || cx > f.right - 14 || cy < f.top + 14 || cy > f.bottom - 14;
-  if (g.moved >= 80 || outside) { g.done = true; g.rec.busy = false; defuse(g.rec); }   // arrastre corto o fuera de pantalla
+  if (g.moved >= 110 || outside) { g.done = true; g.rec.busy = false; defuse(g.rec); }   // arrastre corto o fuera de pantalla
 });
 const endDrag = ev => {
   const g = drags.get(ev.pointerId); if (!g) return; drags.delete(ev.pointerId);
   if (g.done) return;
   const dt = Math.max(1, performance.now() - g.t0);
   g.rec.busy = false;
-  if (g.moved >= 30 && g.moved / dt >= 0.45) { defuse(g.rec); return; }          // manotazo rápido
-  if (g.moved < 20) { g.rec.busy = true; api('/api/tap', { item: g.rec.d.id }); } // toque: la bomba explota
+  if (g.moved >= 60 && g.moved / dt >= 0.6) { defuse(g.rec); return; }          // manotazo rápido
+  if (g.rec.el.style.transform) g.rec.el.style.transform = '';                   // vuelve a su lugar
+  if (g.moved < 40) { g.rec.busy = true; api('/api/tap', { item: g.rec.d.id }); } // toque: la bomba explota
 };
 fieldEl.addEventListener('pointerup', endDrag);
 fieldEl.addEventListener('pointercancel', endDrag);
 
+// chispitas cuadradas del color del jugador que sumó
+function sparks(x, y, color) {
+  const f = $('#field');
+  for (let i = 0; i < 18; i++) {
+    const d = document.createElement('i'), sz = 6 + Math.random() * 8, a = Math.random() * 6.283, v = 50 + Math.random() * 90;
+    d.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;background:${i % 3 ? color : '#fff'};border:2px solid #0d0f14;pointer-events:none;z-index:6`;
+    f.appendChild(d);
+    d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * v}px),calc(-50% + ${Math.sin(a) * v + 30}px)) scale(.3)`, opacity: 0 }], { duration: 500 + Math.random() * 300, easing: 'cubic-bezier(.2,.8,.4,1)' }).onfinish = () => d.remove();
+  }
+  const ring = document.createElement('i');
+  ring.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:20px;height:20px;border:5px solid ${color};pointer-events:none;z-index:5`;
+  f.appendChild(ring);
+  ring.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(7)', opacity: 0 }], { duration: 420, easing: 'steps(6)' }).onfinish = () => ring.remove();
+}
 function floatText(txt, x, y, color) {
   const f = document.createElement('div'); f.className = 'float'; f.textContent = txt;
-  f.style.cssText = `left:${x}px;top:${y}px;color:${color}`; $('#field').appendChild(f); setTimeout(() => f.remove(), 850);
+  f.style.cssText = `left:${x}px;top:${y}px;color:${color};font-size:30px;text-shadow:3px 3px 0 #000,-2px -2px 0 #000;z-index:7`; $('#field').appendChild(f); setTimeout(() => f.remove(), 850);
 }
 
 function onGone(g) {
   const rec = live.get(g.id);
   if (g.reason === 'hit') {
-    if (g.owner === pid) { sfx.ding(skinIdx()); vib(40); } else if (g.phoneId === pid) sfx.pop();
+    if (g.owner === pid) { sfx.ding(skinIdx()); vib(40); const sc = $('#bscore'); sc.classList.remove('bump'); void sc.offsetWidth; sc.classList.add('bump'); const bar = $('#bar'); bar.classList.remove('flashme'); void bar.offsetWidth; bar.classList.add('flashme'); } else if (g.phoneId === pid) sfx.pop();
   }
   if (g.reason === 'boom' && g.phoneId === pid) {
     sfx.boom(); vib([200, 60, 200]);
@@ -1617,7 +1636,7 @@ function onGone(g) {
   if (!rec) return;
   clearTimeout(rec.timer); live.delete(g.id);
   const el = rec.el;
-  if (g.reason === 'hit') { el.classList.add('pop'); if (g.owner === pid) floatText('+1', rec.cx - 18, rec.cy - rec.r - 20, '#fff'); setTimeout(() => el.remove(), 300); }
+  if (g.reason === 'hit') { el.classList.add('pop'); sparks(rec.cx, rec.cy, (P(g.owner) || {}).color || '#fff'); floatText('+1', rec.cx - 18, rec.cy - rec.r - 26, (P(g.owner) || {}).color || '#fff'); setTimeout(() => el.remove(), 300); }
   else if (g.reason === 'boom') { el.classList.add('boom'); el.querySelector('.face').innerHTML = icon('boom'); floatText('-1', rec.cx - 18, rec.cy - rec.r - 20, '#ff6b6b'); setTimeout(() => el.remove(), 520); }
   else if (g.reason === 'defused') setTimeout(() => el.remove(), 380);
   else { el.classList.add('pop'); setTimeout(() => el.remove(), 300); }
