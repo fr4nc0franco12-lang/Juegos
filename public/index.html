@@ -295,6 +295,12 @@ button:disabled{opacity:.5}
 #tugT{font-family:PxT;font-size:min(9vw,6.5vh);font-weight:400;line-height:1.6;text-shadow:4px 4px 0 #fff6}
 #tugM{box-shadow:0 -8px 0 #0d0f14}
 #tugC{font-family:PxT;font-size:18px;font-weight:400}
+#tugRope{z-index:4;position:absolute;top:-20px;bottom:-20px;left:50%;width:26px;margin-left:-13px;border-left:4px solid #0d0f14;border-right:4px solid #0d0f14;pointer-events:none;
+  background:repeating-linear-gradient(135deg,#e0ad63 0 8px,#a8743a 8px 14px,#7a4f22 14px 16px);background-size:18px 18px;transition:background-position .1s linear;box-shadow:4px 0 0 #0005}
+#tugK{position:absolute;left:50%;width:96px;margin-left:-48px;height:48px;margin-bottom:-24px;pointer-events:none;transition:bottom .1s linear;z-index:5}
+#tugK::before{content:"";position:absolute;left:0;right:0;top:10px;bottom:10px;background:#ff3b3b;border:4px solid #0d0f14;box-shadow:inset -4px -4px 0 #0004,inset 4px 4px 0 #fff5}
+#tugK::after{content:"";position:absolute;left:36px;width:24px;top:0;bottom:0;background:#c81e1e;border:4px solid #0d0f14}
+#tugT{z-index:3}
 #gqt{font-size:30px;font-weight:400;line-height:1}
 #gq{padding-bottom:46px}
 .gopt{font-family:PxB;font-size:28px;line-height:1;border-radius:0;border:3px solid #0d0f14;background:#2a3247;padding:10px;box-shadow:inset -4px -4px 0 #0005,inset 4px 4px 0 #fff3,0 5px 0 #0d0f14}
@@ -735,7 +741,7 @@ function initDuel(m) {
     dv.set = (bg, t, s) => { vq.style.background = bg; $('#vqt').textContent = t; $('#vqt').style.color = bg === '#1fe36b' ? '#06210f' : '#fff'; $('#vqs').textContent = s || ''; };
     dv.set('#0b0f17', 'Atento…', 'Tocá solo cuando se ponga VERDE');
   } else if (g === 'tira') {
-    box.innerHTML = headerHtml(m, false) + `<div id="tug" style="--rc:${opp.color};--mc:${a.color}"><div id="tugR"></div><div id="tugM"></div><div id="tugT">¡TOCÁ,<br>TOCÁ,<br>TOCÁ!</div><div id="tugC"></div></div><div id="mres"></div>`;
+    box.innerHTML = headerHtml(m, false) + `<div id="tug" style="--rc:${opp.color};--mc:${a.color}"><div id="tugR"></div><div id="tugM"></div><div id="tugRope"></div><div id="tugK" style="bottom:50%"></div><div id="tugT">¡TOCÁ,<br>TOCÁ,<br>TOCÁ!</div><div id="tugC"></div></div><div id="mres"></div>`;
     const tg = $('#tug'); dv.n = 0;
     tg.addEventListener('pointerdown', ev => { ev.preventDefault(); dv.n++; const t = $('#tugT'); t.classList.remove('hit'); void t.offsetWidth; t.classList.add('hit'); });
     const iv = setInterval(() => { if (dv && dv.n > 0) { const n = dv.n; dv.n = 0; api('/api/duel', { mid: m.id, act: 'pull', n }); } }, 90);
@@ -873,7 +879,7 @@ function onDuel(d) {
   } else if (g === 'tira') {
     if (d.t === 'tug') {
       const mp = dv.side === 'a' ? d.pos : -d.pos;
-      $('#tugM').style.height = (50 + mp * 50) + '%'; $('#tugC').textContent = d.left;
+      $('#tugM').style.height = (50 + mp * 50) + '%'; $('#tugK').style.bottom = (50 + mp * 50) + '%'; $('#tugRope').style.backgroundPosition = `0 ${Math.round(-mp * 600)}px`; $('#tugC').textContent = d.left;
     } else if (d.t === 'sudden') $('#tugT').innerHTML = '¡DESEMPATE!<br>+5 s';
   } else if (g === 'globo') {
     if (d.t === 'glo') {
